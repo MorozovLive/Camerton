@@ -1,0 +1,888 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Камертон, тревога</title>
+<meta name="claude:search" content="Тест на тревожность по шкале GAD-7. В тёмной комнате нажатие на шнур включает лампу, на столе вибрирует телефон со звонками и уведомлениями, и от вибрации бокал вина ползёт к краю. С каждым ответом телефон затихает, кадр выпрямляется и сцена светлеет, в финале тот же стол нарисован тёплой утренней иллюстрацией.">
+<style>
+/* VOICE  нуар-триллер на входе, тихое утро на выходе
+   IDEA   стол под лампой, телефон не замолкает и его вибрация толкает бокал к краю; ответы гасят шум
+   PICTURE SVG-сцена сверху на каждом экране; --calm (0..1) смешивает ночные и утренние цвета, двигает бокал
+   COLOUR ночь чистый чёрный и серебро; утро стена #F3E2B3, стол #C98F5A, кобальт #2F5FA8, мак #E5533D, вода #9FD3EC
+   TYPE   Prata для заголовков, Golos Text для текста
+   LAYOUT сцена на всю ширину, ниже одна колонка до 640px по левому краю */
+@font-face{font-family:Prata;src:url(fonts/prata-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Prata;src:url(fonts/prata-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+@font-face{font-family:Golos;src:url(fonts/golos-text-cyrillic-400-normal.woff2) format('woff2');font-weight:400;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Golos;src:url(fonts/golos-text-latin-400-normal.woff2) format('woff2');font-weight:400;unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+@font-face{font-family:Golos;src:url(fonts/golos-text-cyrillic-600-normal.woff2) format('woff2');font-weight:600;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Golos;src:url(fonts/golos-text-latin-600-normal.woff2) format('woff2');font-weight:600;unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+:root{--calm:0;--edge:0;--lamp:0;color-scheme:dark;--paper:#ece8df;--ink:#151515;--rouge:#c2412f;--cobalt:#2f5fa8;--fg:var(--paper);--dim:#8d8a84;--line:rgba(236,232,223,.16);--disp:Prata,'Playfair Display',Georgia,serif;--text:Golos,'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:#000}
+body{margin:0;background:color-mix(in oklab,#000,#2b2621 calc(var(--calm)*100%));color:var(--fg);font:17px/1.6 var(--text);overflow-x:clip;transition:background-color .9s ease}
+body.lit{background:#fff;--fg:var(--ink);--dim:#67635c;--line:rgba(21,21,21,.14);color-scheme:light}
+h1,h2,h3{font-family:var(--disp);font-weight:400;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+p{margin:0}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.wrap{max-width:640px;padding:0 20px 64px;margin:0 auto}
+.btn{appearance:none;border:0;border-radius:2px;background:var(--paper);color:var(--ink);font:600 17px/1 var(--text);min-height:56px;padding:0 30px;cursor:pointer;display:inline-flex;align-items:center;gap:12px;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.ghost{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.fine{font-size:13px;line-height:1.5;color:var(--dim);max-width:52ch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-screen="intro">
+
+<style>
+.scene{position:relative;height:var(--sh);transition:height .8s cubic-bezier(.6,0,.2,1);overflow:hidden;background:color-mix(in oklab,#000,#f3e2b3 calc(var(--calm)*100%))}
+body[data-screen=intro] .scene{--sh:clamp(280px,min(58svh,80vw),620px)}
+body[data-screen=quiz] .scene,body[data-screen=focus] .scene{--sh:clamp(180px,30svh,300px)}
+body[data-screen=result] .scene{--sh:clamp(230px,min(46svh,68vw),480px)}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mark{position:absolute;left:20px;top:16px;font:400 18px/1 var(--disp);color:var(--paper);opacity:.75;z-index:3}
+body.lit .mark{color:var(--ink)}
+.pull{position:absolute;z-index:6;inset:0;width:100%;height:100%;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+body:not([data-screen=intro]) .pull,.on .pull{display:none}
+.hint{position:absolute;z-index:3;left:50%;top:calc(44% + 18px);transform:translateX(-50%);font-size:14px;color:#cfcac0;white-space:nowrap;transition:opacity .5s}
+.on .hint{opacity:0}
+/* мир чуть завален, выпрямляется к финалу */
+.world{transform-box:view-box;transform-origin:200px 150px;transform:rotate(calc((1 - var(--calm)) * 2.4deg));transition:transform 1s}
+.wall{fill:color-mix(in oklab,#000,#f3e2b3 calc(var(--calm)*100%))}
+.floor{fill:color-mix(in oklab,#070707,#d9b98c calc(var(--calm)*100%))}
+.reveal{opacity:var(--lamp);transition:opacity .15s .28s}
+.cord{stroke:#2b2b2b;stroke-width:1.2}
+.shade{fill:color-mix(in oklab,#141414,#2f5fa8 calc(var(--calm)*100%))}
+.shade-hl{fill:none;stroke:color-mix(in oklab,#5a5a5a,#5b85c8 calc(var(--calm)*100%));stroke-width:1}
+.bulb{fill:#2a2a2a;transition:fill .25s}
+.on .bulb{fill:#fffdf4}
+.halo{opacity:0}
+.on .halo{opacity:calc(1 - var(--calm) * .8)}
+.chain{stroke:#9a9a9a;stroke-width:1.6;stroke-dasharray:1.2 2.4;stroke-linecap:round}
+.ball{fill:#bdbdbd;transition:fill .3s}
+.on .chain{stroke:#1c1c1c}.on .ball{fill:#1c1c1c}
+body:not([data-screen=intro]) .chain{stroke:#8a8a8a}body:not([data-screen=intro]) .ball{fill:#9a9a9a}
+.cone,.pool{opacity:0;transition:opacity .4s}
+.on .cone{opacity:calc((1 - var(--calm) * .8) * .42);animation:flick .8s steps(1) 1}
+.on .pool{opacity:calc(1 - var(--calm) * .7);animation:flick .8s steps(1) 1}
+@keyframes flick{0%{opacity:0}15%{opacity:.7}25%{opacity:0}45%{opacity:.9}55%{opacity:.1}}
+.ttop{fill:url(#woodG)}
+.ttint{fill:#f3cf9e;opacity:calc(var(--calm) * .9)}
+.grainline{stroke:color-mix(in oklab,#000,#9a6436 calc(var(--calm)*100%));stroke-width:.5;opacity:.35}
+.linen .top{fill:#f7f3ea}
+.linen .front{fill:#ece5d6}
+.linen .side{fill:#ddd3c0}
+.linen .crease{fill:none;stroke:#d3c8b3;stroke-width:.8;stroke-linejoin:round}
+.linen .fold{fill:none;stroke:#d6ccb8;stroke-width:1.4;stroke-linecap:round;opacity:.8}
+.trim{stroke:color-mix(in oklab,#6b6b6b,#e7b27a calc(var(--calm)*100%));stroke-width:1}
+.tfront{fill:color-mix(in oklab,#0c0b0a,#a4693b calc(var(--calm)*100%))}
+/* телефон */
+.phone{opacity:clamp(0, calc((.92 - var(--calm)) * 8), 1);transition:opacity .6s}
+.pbody{fill:#0b0b0c;stroke:#0b0b0c;stroke-width:3;stroke-linejoin:round}
+.pedge{fill:none;stroke:#4a4a4e;stroke-width:.7;stroke-linejoin:round}
+.pside{fill:#1d1d20}
+.pscreen{fill:#0f1114;transition:fill .2s}
+.pglow{fill:#cfe0ff;opacity:0;transition:opacity .25s}
+.phone.awake .pglow{opacity:.9}
+.phone.ringing .pglow{animation:ringglow 1s ease-in-out infinite}
+@keyframes ringglow{0%,100%{opacity:.95}50%{opacity:.55}}
+.phone.facedown .pglow{opacity:0!important;animation:none}
+.spill{fill:url(#screenG);opacity:0;transition:opacity .25s}
+.phone.awake .spill,.phone.ringing .spill{opacity:.85}
+.phone.facedown .spill{opacity:0}
+.buzz{animation:buzz .07s linear 6}
+@keyframes buzz{0%{transform:translate(.7px,0)}50%{transform:translate(-.7px,.3px)}100%{transform:translate(.4px,-.2px)}}
+/* бокал */
+.gwrap{position:absolute;left:0;top:0;z-index:2;pointer-events:none;transform-origin:50% 84.783%;transition:transform 1s cubic-bezier(.3,0,.2,1);opacity:var(--lamp);--tip:0}
+.gwrap.slide{transition:transform .85s cubic-bezier(.15,.75,.3,1)}
+.gwrap.snap{transition:none}
+.gwrap.gone{visibility:hidden}
+.gwrap.fresh{animation:gfade .8s ease-out}
+@keyframes gfade{from{opacity:0}}
+.gshade{position:absolute;left:50%;top:84.783%;width:62%;height:8%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(0,0,0,calc(.6 - var(--calm) * .45)),transparent)}
+.g3d{position:absolute;inset:0}
+.g3d svg{width:100%;height:100%;display:block;overflow:visible}
+.gdrops{position:absolute;inset:0;overflow:visible}
+.gdrops svg{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible}
+.stream{fill:url(#streamG)}
+.stream-hl{fill:none;stroke:#f0a3aa;stroke-width:.9;stroke-linecap:round;opacity:.7}
+.stream-hl2{fill:none;stroke:#d24b58;stroke-width:2.2;stroke-linecap:round;opacity:.35}
+.bowl{fill:none;stroke:color-mix(in oklab,#c9c9c9,#5d7b8c calc(var(--calm)*100%));stroke-width:1;opacity:.85}
+.wine{fill:color-mix(in oklab,#6e0f1a,#9fd3ec calc(var(--calm)*var(--calm)*var(--calm)*var(--calm)*100%))}
+.winetop{fill:color-mix(in oklab,#8e1a26,#c4e6f5 calc(var(--calm)*var(--calm)*var(--calm)*var(--calm)*100%))}
+.hl{fill:none;stroke:#fff;stroke-linecap:round;stroke-width:1.1;opacity:.75}
+.gshadow{fill:#000;opacity:calc(.55 - var(--calm) * .4)}
+.morning{opacity:clamp(0, calc((var(--calm) - .82) * 6), 1);transition:opacity .9s}
+.win{fill:#bfe0f0}.frame{fill:none;stroke:#fffaf0;stroke-width:4}
+.sun{fill:#ffd25e}
+.vase{fill:var(--cobalt)}
+.stem{fill:none;stroke:#5c9a4b;stroke-width:1.6;stroke-linecap:round}
+.leaf{fill:#6fae5a}
+.poppy{fill:#e5533d}.daisy{fill:#fff}.dc{fill:#f2b632}
+[data-level=severe] .f2,[data-level=severe] .f3,[data-level=severe] .f4,[data-level=severe] .f5,[data-level=moderate] .f4,[data-level=moderate] .f5{display:none}
+[data-level=severe] .f1 .head{display:none}
+.bud{display:none}[data-level=severe] .bud{display:inline}
+[data-level=severe] .sun{transform:translateY(22px)}
+[data-level=severe] .win{fill:#e9d3cf}
+[data-level=moderate] .sun{transform:translateY(10px)}
+/* уведомления внутри сцены, над телефоном */
+.stack{position:absolute;z-index:4;display:flex;flex-direction:column;gap:6px;width:min(260px,60vw);pointer-events:none;transform:rotate(calc((1 - var(--calm)) * 2.4deg));transform-origin:0 100%;transition:opacity .5s}
+body:not([data-screen=intro]) .stack{opacity:0}
+.note{background:rgba(32,32,34,.92);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:8px 11px 9px;color:#ece8df;font-size:13px;line-height:1.3;animation:notein .28s cubic-bezier(.2,.8,.3,1)}
+.note .hd{display:flex;align-items:center;gap:6px;color:#9b978f;font-size:13px;margin-bottom:3px}
+.note .hd i{width:17px;height:17px;border-radius:4px;display:grid;place-items:center;flex:none}
+.note .hd svg{width:11px;height:11px;fill:#fff;fill-rule:evenodd}
+.note .hd em{font-style:normal;margin-left:auto}
+.note b{display:block;font-weight:600}
+.note .tx{color:#b3afa7;display:block}
+.note.call b::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--rouge);margin-right:7px;vertical-align:1px;animation:ringdot 1s ease-in-out infinite}
+.note.old{opacity:.45}
+@keyframes notein{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes ringdot{50%{opacity:.25}}
+.badge{position:absolute;z-index:4;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--rouge);color:#fff;font:600 13px/22px var(--text);text-align:center;transform:translate(-50%,-50%);transition:opacity .4s}
+.badge[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){.note{animation:none}}
+</style>
+<div class="scene" id="scene">
+  <svg id="art" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet" aria-hidden="true" data-level="none">
+    <defs>
+      <clipPath id="bowlClip"><path d="M-13.4 -61Q-14.3 -30 0 -27.8Q14.3 -30 13.4 -61Z"/></clipPath>
+      <linearGradient id="coneG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf2" stop-opacity=".95"/><stop offset=".85" stop-color="#fffdf2" stop-opacity=".18"/><stop offset="1" stop-color="#fffdf2" stop-opacity="0"/></linearGradient>
+      <radialGradient id="poolG"><stop offset="0" stop-color="#f4efe2" stop-opacity=".8"/><stop offset=".55" stop-color="#f4efe2" stop-opacity=".28"/><stop offset="1" stop-color="#f4efe2" stop-opacity="0"/></radialGradient>
+      <radialGradient id="screenG"><stop offset="0" stop-color="#bcd2ff" stop-opacity=".55"/><stop offset="1" stop-color="#bcd2ff" stop-opacity="0"/></radialGradient>
+      <radialGradient id="haloG"><stop offset="0" stop-color="#fffdf4" stop-opacity=".9"/><stop offset="1" stop-color="#fffdf4" stop-opacity="0"/></radialGradient>
+      <linearGradient id="woodG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d0c0b"/><stop offset="1" stop-color="#1c1915"/></linearGradient>
+      <linearGradient id="glassG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".16"/><stop offset=".35" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".1"/></linearGradient>
+      <pattern id="check" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#fbfaf6"/><rect width="6" height="12" fill="#2f5fa8" opacity=".22"/><rect width="12" height="6" fill="#2f5fa8" opacity=".22"/></pattern>
+      <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
+    </defs>
+    <rect class="wall" x="-2000" y="-2000" width="4400" height="2244"/>
+    <rect class="floor" x="-2000" y="244" width="4400" height="2000"/>
+    <g class="world">
+      <g class="morning"><rect class="win" x="272" y="22" width="86" height="104"/><circle class="sun" cx="332" cy="58" r="15"/><path class="frame" d="M272 22h86v104H272zM315 22v104M272 74h86"/></g>
+      <g class="reveal">
+        <line class="cord" x1="200" y1="-2000" x2="200" y2="26"/>
+        <path class="shade" d="M187 26h26l15 26h-56z"/>
+        <path class="shade-hl" d="M172 52h56"/>
+        <circle class="halo" cx="200" cy="55" r="16" fill="url(#haloG)"/>
+        <circle class="bulb" cx="200" cy="55" r="4.6"/>
+      </g>
+      <polygon class="cone" points="172,55 228,55 352,214 48,214" fill="url(#coneG)"/>
+      <g class="reveal">
+        <polygon class="ttop" points="68,170 332,170 384,230 16,230"/>
+        <polygon class="ttint" points="68,170 332,170 384,230 16,230"/>
+        <path class="grainline" d="M90 178H312M70 188H330M52 199H346M38 212H360M26 222H372"/>
+        <path class="trim" d="M16 230H384"/><path class="trim" d="M68 170H332" opacity=".55"/>
+        <rect class="tfront" x="16" y="230" width="368" height="13"/>
+        <rect class="tfront" x="30" y="243" width="10" height="50"/><rect class="tfront" x="360" y="243" width="10" height="50"/>
+        <ellipse class="pool" cx="205" cy="201" rx="150" ry="22" fill="url(#poolG)"/>
+        <g class="morning">
+          <g class="linen">
+            <polygon class="side" points="332,170 384,230 386,247 334,186"/>
+            <polygon class="side" points="68,170 16,230 14,247 66,186"/>
+            <path class="front" d="M16 230H384L386 247Q340 251 294 247T200 247T106 247T14 247Z"/>
+            <polygon class="top" points="68,170 332,170 384,230 16,230"/>
+            <path class="crease" d="M16 230H384M16 230L68 170M384 230L332 170"/>
+            <path class="fold" d="M40 231q3 8 1 15M360 231q-3 8-1 15M150 231q2 8 0 16M252 231q-2 8 0 16"/>
+          </g>
+          <g transform="translate(112 200)" filter="url(#rough)">
+            <g class="f1"><path class="stem" d="M0-30C-2-50-6-62-4-78"/><path class="leaf" d="M-2-48c-8-4-12-2-14 2 6 2 10 2 14-2z"/><g class="head"><circle class="poppy" cx="-4" cy="-82" r="7"/><circle cx="-4" cy="-82" r="2" fill="#2a1d1a"/></g><path class="bud leaf" d="M-4-78c-3-6 0-10 2-12 2 4 2 8-2 12z"/></g>
+            <g class="f2"><path class="stem" d="M2-30C6-46 14-58 18-70"/><circle class="daisy" cx="18" cy="-73" r="6"/><circle class="dc" cx="18" cy="-73" r="2.4"/></g>
+            <g class="f3"><path class="stem" d="M-2-30C-8-44-18-52-22-62"/><circle class="poppy" cx="-23" cy="-66" r="6"/><circle cx="-23" cy="-66" r="1.8" fill="#2a1d1a"/></g>
+            <g class="f4"><path class="stem" d="M1-30C4-52 6-70 8-92"/><circle class="daisy" cx="8" cy="-95" r="5.5"/><circle class="dc" cx="8" cy="-95" r="2.2"/></g>
+            <g class="f5"><path class="stem" d="M-1-30C-10-40-26-40-32-46"/><circle class="dc" cx="-34" cy="-48" r="4.5"/></g>
+            <path class="vase" d="M-11 0h22c2-10 6-16 4-24-1-4-4-6-4-10h-22c0 4-3 6-4 10-2 8 2 14 4 24z"/>
+            <ellipse cx="0" cy="1" rx="13" ry="2.4" fill="#000" opacity=".12"/>
+          </g>
+        </g>
+        <g class="phone" id="phone">
+          <ellipse class="spill" cx="150" cy="203" rx="44" ry="15"/>
+          <g id="phoneBody">
+            <polygon points="135.5,215 164.5,215 164.5,217.4 135.5,217.4" class="pside"/>
+            <polygon class="pbody" points="137,190 163,190 165,215 135,215"/>
+            <polygon class="pedge" points="137,190 163,190 165,215 135,215"/>
+            <polygon class="pscreen" points="139,192 161,192 162.6,213 137.4,213"/>
+            <polygon class="pglow" points="139,192 161,192 162.6,213 137.4,213"/>
+            <circle cx="150" cy="193.6" r=".8" fill="#333"/>
+          </g>
+        </g>
+      </g>
+      <g class="switch"><line class="chain" x1="224" y1="52" x2="224" y2="92"/><circle class="ball" cx="224" cy="95.6" r="3.6"/></g>
+    </g>
+  </svg>
+  <div class="gwrap" id="gwrap" aria-hidden="true">
+    <div class="gshade"></div>
+    <div class="g3d"><svg viewBox="-26 -78 52 92" id="gsvg">
+      <defs><linearGradient id="glassG2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".18"/><stop offset=".35" stop-color="#fff" stop-opacity=".03"/><stop offset="1" stop-color="#fff" stop-opacity=".12"/></linearGradient></defs>
+      <g id="gdyn"></g>
+    </svg></div>
+    <div class="gdrops" id="gdrops"><svg aria-hidden="true"><defs><linearGradient id="streamG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5c0b15"/><stop offset=".45" stop-color="#94202d"/><stop offset="1" stop-color="#4a0911"/></linearGradient></defs><path class="stream" id="stream"/><path class="stream-hl" id="streamHl"/><path class="stream-hl2" id="streamHl2"/></svg></div>
+  </div>
+  <div class="stack" id="stack" aria-hidden="true"></div>
+  <span class="badge" id="badge" hidden></span>
+  <span class="mark">Камертон</span>
+  <button class="pull" id="pull" type="button" aria-label="Включить лампу"></button>
+  <span class="hint" id="hint">Дёрните шнур лампы</span>
+</div>
+
+<main class="wrap">
+
+<style>
+#intro{padding-top:clamp(24px,5vw,48px);display:grid;gap:18px}
+#intro h1{font-size:clamp(48px,13vw,84px);line-height:.95}
+.lead{font-size:19px;max-width:36ch}
+.go{display:grid;gap:14px;justify-items:start;margin-top:6px}
+.src{color:var(--dim);font-size:15px;max-width:46ch;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+</style>
+<section id="intro">
+  <h1>Чувствуете?</h1>
+  <p class="lead">Так ощущается тревога. Всё звонит, пишет, требует, и кажется, что сейчас что-то сорвётся. Семь вопросов покажут, сколько её в вашей жизни сейчас.</p>
+  <div class="go">
+    <p class="fine">Тест не ставит диагноз и не заменяет консультацию врача или психотерапевта. Результат носит информационный характер. Ответы не сохраняются.</p>
+    <button class="btn" id="start" type="button">Пройти тест</button>
+  </div>
+  <p class="src">Вопросы взяты из шкалы GAD-7. Это короткий опросник, которым пользуются врачи и исследователи. Русская версия проверена на выборке из 1130 человек.</p>
+</section>
+
+<style>
+#quiz,#focus{padding-top:24px;display:grid;gap:18px}
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;color:var(--dim)}
+.back{appearance:none;background:none;border:0;color:var(--dim);font:inherit;min-height:44px;padding:0 12px 0 0;cursor:pointer}
+.back:hover{color:var(--fg)}
+.ctx{color:var(--dim);font-size:15px;margin-bottom:12px}
+.qtext{font-size:clamp(28px,7.4vw,42px);min-height:3.2em}
+.opts{display:grid;gap:8px}
+.opt{appearance:none;text-align:left;width:100%;min-height:58px;padding:14px 18px;border-radius:2px;border:1px solid var(--line);background:rgba(236,232,223,.03);color:var(--fg);font:400 18px/1.3 var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;transition:background-color .2s,color .2s,border-color .2s}
+.opt kbd{font:13px var(--text);color:var(--dim);border:1px solid var(--line);border-radius:2px;padding:1px 6px}
+.opt:hover{border-color:rgba(236,232,223,.45)}
+.opt[aria-checked=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.opt[aria-checked=true] kbd{color:var(--ink)}
+.qslide{animation:qin .38s cubic-bezier(.3,0,.2,1)}
+@keyframes qin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@media (hover:none){.opt kbd{display:none}}
+#focus h2{font-size:clamp(30px,8vw,44px)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{appearance:none;border:1px solid var(--line);border-radius:2px;background:rgba(236,232,223,.03);color:var(--fg);padding:14px 14px 16px;display:grid;gap:10px;text-align:left;font:600 16px/1.25 var(--text);cursor:pointer;transition:background-color .25s,color .25s}
+.tile svg{width:100%;height:auto;aspect-ratio:4/3;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tile .lit-part{fill:currentColor;stroke:none;opacity:.14}
+.tile[aria-checked=true]{background:var(--paper);color:var(--ink)}
+.tile small{display:block;font-weight:400;font-size:14px;color:var(--dim);margin-top:2px}
+</style>
+<section id="quiz" hidden aria-live="polite">
+  <div class="qtop"><button class="back" id="back" type="button">Назад</button><span id="qn">Вопрос 1 из 7</span></div>
+  <div id="qbox">
+    <p class="ctx">За последние 2 недели как часто вас беспокоили следующие проблемы?</p>
+    <h2 class="qtext" id="qtext"></h2>
+  </div>
+  <div class="opts" id="opts" role="radiogroup" aria-labelledby="qtext"></div>
+</section>
+<section id="focus" hidden>
+  <div class="qtop"><button class="back" id="back2" type="button">Назад</button><span>Последний шаг</span></div>
+  <h2 id="ftitle">Где тревога заметнее всего?</h2>
+  <p class="ctx">Этот выбор не влияет на баллы. По нему мы соберём фокус плана.</p>
+  <div class="tiles" role="radiogroup" aria-labelledby="ftitle">
+    <button class="tile" role="radio" aria-checked="false" data-f="sleep" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><rect x="22" y="10" width="76" height="70" rx="1"/><path d="M60 10v70M22 45h76"/><path class="lit-part" d="M22 10h38v35H22z"/><path d="M46 20a9 9 0 1 0 6 15 8 8 0 0 1-6-15z"/><path d="M10 84h100"/></svg>
+      <span>Сон<small>засыпаю с трудом, просыпаюсь ночью</small></span>
+    </button>
+    <button class="tile" role="radio" aria-checked="false" data-f="body" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><circle cx="60" cy="26" r="13"/><path d="M60 39v8M24 86c0-22 14-36 36-36s36 14 36 36"/><path d="M30 52l-6-7M90 52l6-7M38 47l-3-8M82 47l3-8"/></svg>
+      <span>Тело<small>зажаты плечи, колотится сердце</small></span>
+    </button>
+    <button class="tile" role="radio" aria-checked="false" data-f="thoughts" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><path d="M60 45c0-4 6-4 6 0 0 8-14 8-14 0 0-12 22-12 22 0 0 16-30 16-30 0 0-20 38-20 38 0 0 24-46 24-46 0"/><path d="M14 84h92"/></svg>
+      <span>Мысли<small>прокручиваю одно и то же</small></span>
+    </button>
+    <button class="tile" role="radio" aria-checked="false" data-f="avoid" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><path d="M36 84V10h48v74"/><path class="lit-part" d="M60 14l22-4v74l-22-6z"/><path d="M60 14l22-4v74l-22-6z"/><path d="M68 48v4M10 84h100"/></svg>
+      <span>Отложенные дела<small>откладываю, проверяю телефон</small></span>
+    </button>
+  </div>
+</section>
+
+<style>
+#result{padding-top:28px;display:grid;gap:22px}
+.lv{font-size:clamp(40px,11vw,64px)}
+.lv.warm{color:var(--rouge)}
+.score{font-size:16px;color:var(--dim);margin-top:10px}
+.score b{font:600 24px/1 var(--text);color:var(--fg);margin-right:6px}
+.wave{position:relative;height:110px;margin-inline:-4px}
+.wave svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wave .base{stroke:var(--line);stroke-width:1}
+.wave .w{fill:none;stroke:var(--fg);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wave .draw{animation:drawin 1.6s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes drawin{to{stroke-dashoffset:0}}
+.wavecap{font-size:14px;color:var(--dim);max-width:48ch;margin-top:-8px}
+.lvtext{font-size:18px;max-width:52ch}
+.cta{margin-inline:calc(50% - 50vw);padding:36px max(20px,calc(50vw - 300px));background:var(--cobalt);color:#fff;display:grid;gap:16px;justify-items:start}
+.cta h3{font-size:clamp(28px,7vw,38px);max-width:18ch}
+.cta p{color:#dfe7f5;max-width:46ch}
+.cta .btn{background:#fff;color:var(--cobalt)}
+.cta .btn svg{width:20px;height:20px;fill:currentColor}
+.plan{display:grid;gap:14px}
+.plan h3{font-size:clamp(28px,7vw,36px)}
+.focus{border-left:3px solid var(--cobalt);padding:2px 0 2px 18px;display:grid;gap:10px}
+.focus h4,.day h4{margin:0;font:600 15px/1.3 var(--text)}
+.plan ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.days{display:grid;border-top:1px solid var(--line)}
+.day{border-bottom:1px solid var(--line)}
+.day summary{list-style:none;display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;align-items:baseline;gap:8px;padding:16px 0;cursor:pointer;min-height:56px}
+.day summary::-webkit-details-marker{display:none}
+.day .dn{font:400 26px/1 var(--disp);color:var(--cobalt)}
+.day .dt{font-weight:600;font-size:17px}
+.day .dm{font-size:14px;color:var(--dim);white-space:nowrap}
+.day .in{padding:0 0 20px 2.7em;display:grid;gap:14px}
+.day .why{color:var(--dim)}
+.mode{background:#f1f4fa;padding:12px 14px;border-radius:2px;font-size:16px}
+.mode span{display:block;font-size:13px;color:var(--dim)}
+.end{display:grid;gap:18px;justify-items:start;padding-top:8px}
+.credit{font-size:13px;color:var(--dim);margin-top:20px;max-width:60ch}
+@media (max-width:420px){.day .in{padding-left:0}}
+</style>
+<section id="result" hidden>
+  <div>
+    <h2 class="lv" id="lv"></h2>
+    <p class="score" id="score"></p>
+  </div>
+  <div class="wave"><svg id="wave" aria-hidden="true"></svg></div>
+  <p class="wavecap">Так звучит ваша тревога. Ровная линия значит покой, чем выше и рванее волна, тем сильнее напряжение.</p>
+  <p class="lvtext" id="lvtext"></p>
+  <div class="cta">
+    <h3>Разберём ваш результат вместе</h3>
+    <p>В Telegram-канале объясняем, что стоит за каждым уровнем и что с ним делать. Там же выходят новые тесты и практики.</p>
+    <a class="btn" id="cta" href="https://t.me/artemorozovlive" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 4.1 2.9 11.3c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.8-1.4-1.1zM9.3 14.3l9-5.7c.4-.3.8-.1.5.2l-7.4 6.7-.3 3.2-1.8-4.4z"/></svg>Открыть канал</a>
+  </div>
+  <div class="plan">
+    <h3>План на семь дней</h3>
+    <div class="focus" id="focusbox"></div>
+    <div class="days" id="days"></div>
+  </div>
+  <div class="end">
+    <p class="fine">Это ориентир, а не диагноз. Если тревога мешает работать, спать и общаться, случаются панические атаки или появляются мысли навредить себе, обратитесь к врачу или психотерапевту. В экстренной ситуации звоните 112.</p>
+    <button class="btn ghost" id="again" type="button">Пройти заново</button>
+  </div>
+  <p class="credit">Шкала GAD-7 разработана Р. Спитцером, Дж. Уильямс, К. Кроенке и коллегами при поддержке Pfizer. Её можно свободно воспроизводить и переводить. Spitzer et al., Arch Intern Med, 2006.</p>
+</section>
+</main>
+
+<script>
+{
+const SCALE = ['Ни разу', 'Несколько дней', 'Более половины всех дней', 'Почти каждый день'];
+const QUESTIONS = [
+  'Вы нервничали, тревожились или были очень напряжены',
+  'Вы были неспособны успокоить или контролировать свои волнения',
+  'Вы слишком сильно волновались по различным поводам',
+  'Вам было трудно расслабиться',
+  'Вы были настолько взбудоражены, что вам было тяжело сидеть спокойно',
+  'Вы легко сердились или раздражались',
+  'Вы испытывали страх, словно должно произойти нечто ужасное'
+];
+/* Пороги GAD-7: 0–4, 5–9, 10–14, 15–21 (Spitzer et al., 2006) */
+const LEVELS = [
+  { key: 'min', upTo: 4, mode: 'low', name: 'Минимальная тревожность',
+    text: 'Тревога почти не мешает. План на неделю поможет сохранить это состояние и заметить, что именно вас поддерживает.' },
+  { key: 'mild', upTo: 9, mode: 'mid', name: 'Лёгкая тревожность',
+    text: 'Тревога заметна, но пока не управляет днём. Неделя простых практик обычно помогает снизить фон.' },
+  { key: 'moderate', upTo: 14, mode: 'mid', warm: true, name: 'Умеренная тревожность',
+    text: 'Тревога уже влияет на сон, работу или отношения. План поможет на ближайшую неделю, а сам результат стоит показать врачу или психотерапевту.' },
+  { key: 'severe', upTo: 21, mode: 'high', warm: true, name: 'Выраженная тревожность',
+    text: 'Тревога сильно давит. План поддержит вас в ближайшие дни, но не заменит помощь специалиста. Запишитесь к врачу или психотерапевту, не откладывая.' }
+];
+const FOCUS = {
+  sleep: { title: 'Начните со сна', text: 'Когда сон ровный, остальным практикам легче работать. Эти привычки держите каждый день.',
+    bullets: ['Вставайте в одно и то же время, даже после плохой ночи.', 'Уберите экран за час до сна.', 'Кофе и крепкий чай только до обеда.'] },
+  body: { title: 'Начните с тела', text: 'Тревога у вас сильнее всего ощущается в теле. Эти привычки держите каждый день.',
+    bullets: ['Пять минут медленного дыхания утром и вечером.', 'Прогулка хотя бы двадцать минут.', 'Еда и вода по расписанию, без долгих перерывов.'] },
+  thoughts: { title: 'Начните с мыслей', text: 'Основная нагрузка идёт через мысли, которые крутятся по кругу. Им нужно своё время и бумага.',
+    bullets: ['Пятнадцать минут на тревогу в одно и то же время дня.', 'Записывайте мысли вместо того, чтобы прокручивать их.', 'Каждый день один маленький шаг по тому, что зависит от вас.'] },
+  avoid: { title: 'Начните с отложенных дел', text: 'Тревога у вас чаще всего уходит в откладывание и проверки. Это успокаивает на минуту и закрепляет страх надолго.',
+    bullets: ['Одно отложенное дело в день, маленьким куском.', 'Перед проверкой телефона подождите десять минут.', 'Вечером запишите, что прошло лучше, чем вы ждали.'] }
+};
+const DAYS = [
+  { title: 'Замер и дыхание', min: 10,
+    todo: ['Запишите, что тревожит прямо сейчас. Не больше трёх пунктов, по строке на каждый.', 'Оцените тревогу от 0 до 10 утром и вечером. Эти цифры понадобятся в последний день.', 'Подышите пять минут так, чтобы выдох был длиннее вдоха. Вдох носом на четыре счёта, выдох на шесть.'],
+    why: 'Длинный выдох замедляет пульс. Записанная тревога занимает в голове меньше места, чем та, что ходит по кругу.',
+    avoid: ['Пытаться просто не думать об этом. Подавленные мысли обычно возвращаются сильнее.', 'Ругать себя за высокие цифры. Сегодня задача только заметить.'],
+    extra: { low: 'Хватит одного замера вечером и пяти минут дыхания.', mid: 'Сделайте оба замера. Днём, когда почувствуете напряжение, повторите дыхание.', high: 'Если от дыхания кружится голова, дышите спокойнее и короче. Двух-трёх минут достаточно.' } },
+  { title: 'Сон', min: 15,
+    todo: ['Завтра встаньте в обычное время, даже если спали плохо. Ровный подъём важнее раннего отбоя.', 'За час до сна уберите экран и новости. Телефон заряжайте не у кровати.', 'Если не уснули за двадцать минут, встаньте, посидите при тусклом свете и вернитесь, когда захочется спать.'],
+    why: 'Недосып усиливает тревогу, а тревога мешает спать. Подъём в одно время разрывает этот круг.',
+    avoid: ['Кофе и крепкий чай после двух часов дня.', 'Алкоголь для расслабления. Он делает вторую половину ночи прерывистой.', 'Смотреть на часы ночью.'],
+    extra: { low: 'Хватит подъёма в одно время и телефона вне кровати.', mid: 'Сделайте все три пункта и утром отметьте, сколько спали.', high: 'Если ночью тревога нарастает, не боритесь с ней. Медленно дышите при тусклом свете. Бессонницу дольше двух недель обсудите с врачом.' } },
+  { title: 'Тело', min: 25,
+    todo: ['Десять минут расслабления мышц. По очереди напрягайте на пять секунд и отпускайте стопы, бёдра, живот, кисти, плечи и лицо.', 'Прогулка двадцать минут в спокойном темпе, лучше при дневном свете.', 'Поешьте вовремя и выпейте воды. Голод даёт ощущения, похожие на тревогу.'],
+    why: 'Зажатые плечи и челюсть сами поддерживают чувство опасности. Когда мышцы отпускают, мозг получает обратный сигнал.',
+    avoid: ['Третья чашка кофе и энергетики.', 'Пропускать еду, чтобы собраться.'],
+    extra: { low: 'Хватит прогулки.', mid: 'Пока осваиваете расслабление, делайте его днём.', high: 'Если напряжение отдаётся болью, мышцы заранее не напрягайте. Просто замечайте зажим и отпускайте его.' } },
+  { title: 'Мысли', min: 15,
+    todo: ['Выделите пятнадцать минут на тревогу в одно и то же время, не перед сном. Запишите всё, что беспокоит.', 'Разделите записи на две колонки. В одной то, что зависит от вас, в другой то, что не зависит.', 'Для одного пункта из первой колонки выберите шаг на десять минут и поставьте его в календарь.'],
+    why: 'Когда у тревоги есть своё время, она реже занимает остальной день. Маленький шаг возвращает ощущение контроля.',
+    avoid: ['Разбирать тревоги в кровати.', 'Искать в интернете симптомы и прогнозы. Это успокаивает на минуту и разгоняет тревогу на час.'],
+    extra: { low: 'Пяти минут на тревогу достаточно.', mid: 'Используйте все пятнадцать минут.', high: 'Если записи поднимают сильную волну, остановитесь через пять минут и вернитесь к медленному дыханию.' } },
+  { title: 'Отложенные дела', min: 20,
+    todo: ['Выберите дело или разговор, который откладываете из-за тревоги. Сделайте самый маленький его кусок за десять минут.', 'Когда потянет проверить телефон или новости ради успокоения, подождите десять минут и отметьте, что стало с тревогой.', 'Вечером запишите, что прошло лучше, чем вы ждали.'],
+    why: 'Откладывание приносит облегчение сразу и закрепляет страх надолго. Маленькие шаги показывают, что вы справляетесь.',
+    avoid: ['Начинать с самого страшного дела.', 'Снова и снова просить других подтвердить, что всё будет хорошо.'],
+    extra: { low: 'Одного маленького дела хватит.', mid: 'Маленькое дело и пауза перед проверкой телефона.', high: 'Возьмите совсем маленький шаг на три-пять минут. Уверенность растёт от сделанных мелочей.' } },
+  { title: 'Восстановление', min: 40,
+    todo: ['Проведите час на улице без цели. Парк, набережная или просто двор.', 'Сделайте то, что раньше приносило удовольствие. Готовка, музыка, спорт или встреча с другом.', 'Сегодня без новостных лент и разговоров на тревожные темы.'],
+    why: 'Тревога держится на постоянном напряжении. Нужна часть дня, где от вас ничего не требуется.',
+    avoid: ['Забивать выходной делами до отказа.', 'Алкоголь как способ выдохнуть.'],
+    extra: { low: 'Всё по списку, без жёсткого плана.', mid: 'Сделайте хотя бы два пункта из трёх.', high: 'Если выйти трудно, начните с десяти минут у окна или на балконе.' } },
+  { title: 'Итоги', min: 20,
+    todo: ['Просмотрите записи и оценки за неделю. Отметьте дни, когда стало легче, и что им предшествовало.', 'Выберите две практики, которые сработали лучше всего, и оставьте их на следующую неделю.', 'Если тревога не снижается или мешает работе, сну и отношениям, запишитесь к врачу или психотерапевту. Возьмите записи с собой.'],
+    why: 'Неделя даёт первые данные о том, что помогает именно вам. Записи сэкономят время на приёме.',
+    avoid: ['Судить по одному плохому дню.', 'Ждать, что тревога исчезнет совсем. Задача в том, чтобы она перестала управлять днём.'],
+    extra: { low: 'Оставьте практики, которые понравились.', mid: 'Составьте план на следующую неделю.', high: 'Если вы ещё не записались на консультацию, сделайте это сегодня.' } }
+];
+const SCENE_LEVEL = { min: 'calm', mild: 'calm', moderate: 'moderate', severe: 'severe' };
+const ICONS = {
+  phone: ['#34c759', '<path d="M6.6 10.8a15 15 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25c1.1.4 2.3.6 3.6.6a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.6 3.6a1 1 0 0 1-.25 1z"/>'],
+  chat: ['#2fb35a', '<path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6L4.5 21l4.2-2.3c1 .3 2.1.4 3.3.4 5.5 0 10-3.6 10-8S17.5 3 12 3z"/>'],
+  work: ['#5b5bd6', '<path d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6L4.5 21l4.2-2.3c1 .3 2.1.4 3.3.4 5.5 0 10-3.6 10-8S17.5 3 12 3z"/>'],
+  bank: ['#1d7f5f', '<path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v2H2zM2 11h20v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>'],
+  mail: ['#2f7cf6', '<path d="M2 7.2 12 13.5l10-6.3V18H2zM2 5h20L12 11.3z"/>'],
+  news: ['#e5483a', '<path d="M3 4h13v16H5a2 2 0 0 1-2-2zM18 8h3v10a2 2 0 0 1-2 2h-1zM6 7v3h7V7zM6 12v1.5h7V12zM6 15.5V17h7v-1.5z"/>'],
+  cal: ['#ff3b30', '<path d="M7 2h2v3H7zM15 2h2v3h-2zM3 5h18v16H3zm2 5v9h14v-9z"/>'],
+  sys: ['#8e8e93', '<path d="M2 8h17v8H2zm2 2v4h2v-4zM20 10.5h2v3h-2z"/>']
+};
+const APP = { phone: 'Телефон', chat: 'Чаты', work: 'Рабочий чат', bank: 'Банк', mail: 'Почта', news: 'Новости', cal: 'Календарь', sys: 'Система' };
+const FEED = [
+  { a: 'phone', call: true, b: 'Неизвестный номер', s: 'Входящий вызов' },
+  { a: 'phone', b: 'Мама', s: '3 пропущенных вызова' },
+  { a: 'work', b: 'Начальник', s: 'Зайдите ко мне, когда сможете' },
+  { a: 'bank', b: 'Списание 12 400 ₽', s: 'Оплата по подписке' },
+  { a: 'chat', b: 'Чат дома', s: '47 новых сообщений' },
+  { a: 'mail', b: 'Работа', s: 'Срочно. Дедлайн переносится на завтра' },
+  { a: 'news', b: 'Массовый сбой в приложениях банков' },
+  { a: 'cal', b: 'Через 10 минут', s: 'Созвон с руководителем' },
+  { a: 'sys', b: 'Заряд 5%', s: 'Подключите зарядное устройство' },
+  { a: 'phone', call: true, b: 'Начальник', s: 'Входящий вызов' },
+  { a: 'chat', b: 'Мама', s: 'Перезвони, как сможешь' },
+  { a: 'news', b: 'Магнитная буря продлится до выходных' },
+  { a: 'news', b: 'Тарифы ЖКХ снова повышают' },
+  { a: 'mail', b: 'Re: Re: Re: срочно', s: 'Где отчёт?' },
+  { a: 'bank', b: 'Платёж не прошёл', s: 'Недостаточно средств' },
+  { a: 'work', b: 'Начальник', s: 'Ты где?' },
+  { a: 'news', b: 'Аналитики ждут нового подорожания продуктов' },
+  { a: 'news', b: 'Налоги для граждан могут вырасти' },
+  { a: 'chat', b: 'Чат дома', s: 'Ещё 12 сообщений' }
+];
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+const scene = $('scene'), art = $('art'), stack = $('stack'), badge = $('badge'), phone = $('phone'), glass = $('gwrap');
+const state = { step: 0, answers: [], focus: null, on: false, edge: 0, unread: 0, unread0: 0, tip: 0, atEdge: false };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let calmNow = 0;
+const setCalm = (c) => { calmNow = Math.max(0, Math.min(1, c)); root.style.setProperty('--calm', calmNow.toFixed(3)); placeGlass(); if (typeof tipTarget === 'function' && state.tip) tipTarget(state.tip * Math.max(0, 1 - calmNow * 3), 1000); };
+/* Бокал вынесен поверх сцены, чтобы падать к зрителю в настоящей перспективе.
+   Позиция считается из координат сцены: из глубины стола (y 186) к переднему краю (y 230). */
+const GVB = { w: 52, h: 92, foot: 78, x0: -26, y0: -78 };
+function placeGlass(snap) {
+  const m = art.getScreenCTM(); if (!m || !glass) return;
+  const sc = scene.getBoundingClientRect();
+  const f = state.edge * (1 - calmNow);
+  const away = location.hash === '#away';
+  const wx = away ? 282 + 30 * f : 300 + 34 * f, wy = away ? 200 - 29 * f : 192 + 38 * f, ds = away ? .92 - .12 * f : .86 + .14 * f;
+  const ang = 2.4 * (1 - calmNow), rad = ang * Math.PI / 180;
+  const rx = 200 + (wx - 200) * Math.cos(rad) - (wy - 150) * Math.sin(rad);
+  const ry = 150 + (wx - 200) * Math.sin(rad) + (wy - 150) * Math.cos(rad);
+  const px = m.a * rx + m.e - sc.left, py = m.d * ry + m.f - sc.top;
+  const W = GVB.w * m.a, H = GVB.h * m.a;
+  glass.style.width = W + 'px'; glass.style.height = H + 'px';
+    if (snap) glass.classList.add('snap');
+  glass.style.transform = 'translate(' + (px - W / 2).toFixed(1) + 'px,' + (py - H * GVB.foot / GVB.h).toFixed(1) + 'px) rotate(' + ang.toFixed(2) + 'deg) scale(' + ds.toFixed(3) + ')';
+  if (snap) { void glass.offsetWidth; glass.classList.remove('snap'); }
+  state.gH = H; state.gW = W;
+  state.gdx = (wx - 200) / ds * (away ? .25 : .75); state.gdy = (wy - 140) / ds * .4;
+  if (typeof renderGlass === 'function' && !tipRaf) renderGlass(tipCur);
+}
+const onIntro = () => document.body.dataset.screen === 'intro';
+let timers = [];
+const later = (ms, f) => { timers.push(setTimeout(f, reduce ? 0 : ms)); };
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+/* Положение уведомлений и счётчика над нарисованным телефоном */
+function place() {
+  const m = art.getScreenCTM(); if (!m) return;
+  const sc = scene.getBoundingClientRect();
+  const pt = (x, y) => { const p = art.createSVGPoint(); p.x = x; p.y = y; const q = p.matrixTransform(m); return { x: q.x - sc.left, y: q.y - sc.top }; };
+  const a = pt(150, 184), w = stack.offsetWidth || 180;
+  while (stack.children.length > 1 && stack.offsetHeight > a.y - 52) stack.firstElementChild.remove();
+  stack.style.left = Math.max(12, Math.min(sc.width - w - 12, a.x + 24 - w)) + 'px';
+  stack.style.bottom = Math.max(8, sc.height - a.y) + 'px';
+  const b = pt(164, 190);
+  badge.style.left = b.x + 'px'; badge.style.top = b.y + 'px';
+}
+const placeObs = new ResizeObserver(() => { place(); placeGlass(); }); placeObs.observe(scene);
+requestAnimationFrame(() => { placeGlass(true); renderGlass(0); });
+
+function restart(el, cls) { el.classList.remove(cls); void el.getBoundingClientRect(); el.classList.add(cls); }
+function buzz() {
+  restart($('phoneBody'), 'buzz');
+}
+/* Бокал: плавно доезжает до края, дальше каждое уведомление наклоняет его сильнее, вино выплёскивается */
+const TIP_START = 7, TIP_MAX = 38, WINE_H = 46;
+let tipCount = 0;
+/* Бокал как тело вращения: ножка, стебель, чаша. Наклон к зрителю вокруг кромки стола,
+   камера чуть сверху, с перспективой. Вино держит горизонт в мире. */
+const TOWARD = location.hash !== '#away';
+const CAM = 20 * Math.PI / 180, PERSP = 240, NA = 40, YAW = (TOWARD ? -11 : -48) * Math.PI / 180, TIP_DIR = TOWARD ? 1 : -1;
+const BOWL = [];
+for (let i = 0; i <= 18; i++) { const t = i / 18; BOWL.push([2 * (1 - t) * t * 15 + t * t * 14, (1 - t) * (1 - t) * 27 + 2 * (1 - t) * t * 30 + t * t * 62]); }
+function hull(pts) {
+  pts = pts.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (pts.length < 3) return pts;
+  const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+  for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (up.length >= 2 && cr(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function bowlR(h) {
+  for (let i = 1; i < BOWL.length; i++) if (BOWL[i][1] >= h) { const [r0, h0] = BOWL[i - 1], [r1, h1] = BOWL[i]; return r0 + (r1 - r0) * (h - h0) / Math.max(.001, h1 - h0); }
+  return BOWL[BOWL.length - 1][0];
+}
+const dpath = (pts, close) => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(2) + ' ' + p[1].toFixed(2)).join('') + (close ? 'Z' : '');
+let lastRim = { x: 0, y: -62 }, lastLip = [];
+function renderGlass(tipDeg) {
+  const th = TIP_DIR * tipDeg * Math.PI / 180, c = Math.cos(th), sn = Math.sin(th), ce = Math.cos(CAM), se = Math.sin(CAM);
+  /* Бокал правее и ниже центра кадра, поэтому всё, что приближается к камере, уходит от центра: вправо и вниз.
+     Плюс он валится не строго на зрителя, а с небольшим уводом вправо (YAW). */
+  const DX = state.gdx || 0, DY = state.gdy || 0, cy = Math.cos(YAW), sy = Math.sin(YAW);
+  const P = (x, y, z) => {
+    const x1 = x * cy - z * sy, z1 = x * sy + z * cy;
+    const y2 = y * c - z1 * sn, z2 = y * sn + z1 * c;
+    const xt = x1 * cy + z2 * sy, zt = -x1 * sy + z2 * cy, yt = y2;
+    const d = zt * ce + yt * se, k = PERSP / (PERSP - d);
+    const kz = PERSP / (PERSP - zt * ce) - 1;
+    return [xt * k + DX * kz, (-(yt * ce) + zt * se) * k + DY * kz, yt, zt];
+  };
+  const ring = (r, h) => { const out = []; for (let i = 0; i < NA; i++) { const a = i / NA * Math.PI * 2; out.push(P(r * Math.cos(a), h, r * Math.sin(a))); } return out; };
+  const foot = ring(11, 0);
+  const stem = hull(ring(1.2, .6).concat(ring(1.2, 27.5)));
+  const bowlPts = []; BOWL.forEach(([r, h]) => bowlPts.push(...ring(r, h)));
+  const bowl = hull(bowlPts);
+  const L = WINE_H * c;
+  const wine = [], top = [];
+  for (let h = 27.5; h <= 61; h += 1) {
+    const r = Math.max(.1, bowlR(h) * .92);
+    ring(r, h).forEach((p) => { if (p[2] <= L) wine.push(p); if (Math.abs(p[2] - L) < .7) top.push(p); });
+  }
+  const rim = ring(14, 62);
+  let front = rim[0]; rim.forEach((p) => { if (p[3] > front[3]) front = p; });
+  lastRim = { x: front[0], y: front[1] };
+  const fi = rim.indexOf(front), arc = [];
+  for (let j = -4; j <= 4; j++) arc.push(rim[(fi + j + NA) % NA]);
+  lastLip = arc.map((p) => [p[0], p[1]]).sort((a, b) => a[0] - b[0]);
+  /* Вино переливается только когда его поверхность дошла до переднего края ободка */
+  state.spillAmt = L - (front[2] - .6);
+  state.spill = state.spillAmt >= 0;
+  const hlL = []; for (let h = 46; h <= 58; h += 2) { const rr = bowlR(h) * .97; hlL.push(P(-rr * Math.cos(.5), h, rr * Math.sin(.5))); }
+  $('gdyn').innerHTML =
+    '<path d="' + dpath(foot, true) + '" fill="rgba(255,255,255,.12)" stroke="#bdbdbd" stroke-width=".8"/>' +
+    '<path d="' + dpath(stem, true) + '" fill="rgba(255,255,255,.16)" stroke="#bdbdbd" stroke-width=".5"/>' +
+    (wine.length > 2 && tipDeg < 50 ? '<path class="wine" d="' + dpath(hull(wine), true) + '"/>' : '') +
+    (top.length > 2 && tipDeg < 50 ? '<path class="winetop" d="' + dpath(hull(top), true) + '"/>' : '') +
+    '<path d="' + dpath(bowl, true) + '" fill="url(#glassG2)"/>' +
+    '<path class="bowl" d="' + dpath(bowl, true) + '"/>' +
+    '<path class="bowl" d="' + dpath(rim, true) + '"/>' +
+    '<path class="hl" d="' + dpath(hlL, false) + '"/>';
+}
+/* Наклон анимируется кодом: каждый кадр бокал заново проецируется */
+let tipCur = 0, tipFrom = 0, tipTo = 0, tipT0 = 0, tipDur = 2200, tipRaf = null;
+const ease = (p) => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+function tipTick(now) {
+  const p = Math.min(1, (now - tipT0) / tipDur);
+  tipCur = tipFrom + (tipTo - tipFrom) * ease(p);
+  renderGlass(tipCur);
+  if (state.spill && TOWARD) wakeStream();
+  tipRaf = p < 1 ? requestAnimationFrame(tipTick) : null;
+}
+function tipTarget(t, dur) {
+  tipFrom = tipCur; tipTo = t; tipT0 = performance.now(); tipDur = dur || 2200;
+  if (reduce) { tipCur = t; renderGlass(t); return; }
+  if (!tipRaf) tipRaf = requestAnimationFrame(tipTick);
+}
+function setTip(a) { state.tip = a; tipTarget(a * Math.max(0, 1 - calmNow * 3)); }
+function tipMore() {
+  if (!onIntro() || !state.atEdge || state.fallen) return;
+  const now = performance.now();
+  if (now - (state.lastTip || 0) < 1900) return;
+  state.lastTip = now;
+  if (state.tip >= TIP_MAX) { fallOff(); return; }
+  tipCount += 1;
+  setTip(Math.min(TIP_MAX, state.tip + 1.5 + tipCount * 1.1));
+}
+/* Вино льётся одной струёй с переднего края ободка. Струя медленно вытягивается,
+   истончается по мере падения и чуть колышется, как в замедленной съёмке. */
+const dropsLayer = $('gdrops'), streamEl = $('stream'), streamHl = $('streamHl');
+let streamRaf = null, streamLen = 0, streamLast = 0;
+function streamTick(now) {
+  const dt = streamLast ? Math.min(.05, (now - streamLast) / 1000) : 1 / 60; streamLast = now;
+  const k = (state.gH || 92) / GVB.h;
+  const on = onIntro() && state.spill && !reduce;
+  streamLen = on ? Math.min(1, streamLen + dt / 1.8) : Math.max(0, streamLen - dt / .9);
+  const hl2 = $('streamHl2');
+  if (streamLen <= 0 || lastLip.length < 3) { streamEl.setAttribute('d', ''); streamHl.setAttribute('d', ''); hl2.setAttribute('d', ''); streamRaf = null; streamLast = 0; return; }
+  const amt = Math.max(.2, Math.min(4, (state.spillAmt || 0) + .6));
+  const px = (p) => [(p[0] - GVB.x0) * k, (p[1] - GVB.y0) * k];
+  const lip = lastLip.map(px);
+  /* Вино переливается через дугу ободка широким языком, который быстро стягивается в струю */
+  const half = Math.min(lip.length >> 1, 1 + Math.round(amt));
+  const mid = lip.length >> 1, edgeL = lip[mid - half], edgeR = lip[mid + half];
+  const x0 = (edgeL[0] + edgeR[0]) / 2, y0 = Math.max(edgeL[1], edgeR[1]);
+  const wLip = Math.abs(edgeR[0] - edgeL[0]) / 2, wJet = (1.3 + amt * .45) * k;
+  const vx = (3 + amt * 1.4) * k, g = 95 * k;
+  const T = 2.4 * streamLen, N = 46, Lp = [], Rp = [], C = [];
+  for (let i = 0; i <= N; i++) {
+    const t = T * i / N;
+    const x = x0 + vx * t + Math.sin(now / 900 - t * 4) * .35 * k * Math.min(1, t * 2);
+    const y = y0 + 3 * k * t + .5 * g * t * t;
+    const dx = vx, dy = 3 * k + g * t, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
+    const neck = Math.exp(-t * 7);
+    let w = wLip * neck + wJet * (1 - neck) / Math.sqrt(1 + t * 1.2);
+    if (streamLen < 1 && i === N) w *= 1.35;
+    Lp.push([x + nx * w, y + ny * w]); Rp.push([x - nx * w, y - ny * w]); C.push([x + nx * w * .5, y + ny * w * .5]);
+  }
+  const f = (p) => p[0].toFixed(1) + ' ' + p[1].toFixed(1);
+  const lipArc = lip.slice(mid - half, mid + half + 1);
+  let d = 'M' + f(lipArc[0]);
+  lipArc.slice(1).forEach((p) => { d += 'L' + f(p); });
+  Rp.forEach((p) => { d += 'L' + f(p); });
+  const tip = Lp[Lp.length - 1], tr = Rp[Rp.length - 1];
+  d += 'Q' + f([(tip[0] + tr[0]) / 2 + (tip[1] - tr[1]) * .6, (tip[1] + tr[1]) / 2 + Math.abs(tip[0] - tr[0]) * .9]) + ' ' + f(tip);
+  Lp.slice().reverse().forEach((p) => { d += 'L' + f(p); });
+  streamEl.setAttribute('d', d + 'Z');
+  const line = (arr) => arr.map((p, i) => (i ? 'L' : 'M') + f(p)).join('');
+  streamHl.setAttribute('d', line(C.slice(3, -3)));
+  hl2.setAttribute('d', line(Lp.slice(2, Math.round(N * .5)).map((p, i) => [p[0] * .7 + C[i + 2][0] * .3, p[1] * .7 + C[i + 2][1] * .3])));
+  streamRaf = requestAnimationFrame(streamTick);
+}
+const vy0 = (k) => 2 * k;
+function wakeStream() { if (!streamRaf && !reduce) streamRaf = requestAnimationFrame(streamTick); }
+function push(n) {
+  const el = document.createElement('div');
+  el.className = 'note' + (n.call ? ' call' : '');
+  const ic = ICONS[n.a] || ICONS.sys;
+  el.innerHTML = '<div class="hd"><i style="background:' + ic[0] + '"><svg viewBox="0 0 24 24">' + ic[1] + '</svg></i><span></span><em>сейчас</em></div>';
+  el.querySelector('.hd span').textContent = APP[n.a] || '';
+  const b = document.createElement('b'); b.textContent = n.b;
+  el.append(b);
+  if (n.s) { const t = document.createElement('span'); t.className = 'tx'; t.textContent = n.s; el.append(t); }
+  stack.append(el);
+  while (stack.children.length > 3) stack.firstElementChild.remove();
+  [...stack.children].forEach((c, i, all) => c.classList.toggle('old', i < all.length - 1));
+  state.unread += 1;
+  place();
+  [...stack.children].forEach((c, i, all) => c.classList.toggle('old', i < all.length - 1));
+  return el;
+}
+function notify(n) {
+  if (!onIntro()) return;
+  const el = push(n);
+  if (n.call) {
+    phone.classList.add('ringing');
+    buzz(); later(800, buzz);
+    later(1600, () => { phone.classList.remove('ringing'); el.classList.remove('call'); const tx = el.querySelector('.tx'); if (tx) tx.textContent = 'Пропущенный вызов'; });
+  } else {
+    phone.classList.add('awake'); buzz();
+    later(1100, () => phone.classList.remove('awake'));
+  }
+}
+/* Поток не стихает: сначала пуш раз в 0,6 с, потом реже, но не реже раза в 1,6 с */
+let feedIdx = 0, feedT0 = 0;
+function feed() {
+  if (!onIntro()) return;
+  const n = FEED[feedIdx++ % FEED.length];
+  notify(n);
+  const sec = (performance.now() - feedT0) / 1000;
+  later(n.call ? 1700 : Math.min(1600, 600 + sec * 40) + Math.random() * 250, feed);
+}
+function storm() {
+  feedT0 = performance.now();
+  later(900, feed);
+}
+/* Бокал переваливает через край и падает вниз, из кадра */
+const g3d = document.querySelector('.g3d');
+function fallOff() {
+  state.fallen = true;
+  if (tipRaf) { cancelAnimationFrame(tipRaf); tipRaf = null; }
+  const from = tipCur, t0 = performance.now(), H = state.gH || 92, dur = reduce ? 0 : 950;
+  const step = (now) => {
+    const p = dur ? Math.min(1, (now - t0) / dur) : 1, e = p * p;
+    tipCur = from + (105 - from) * e;
+    renderGlass(tipCur);
+    g3d.style.transform = 'translate(' + (H * .25 * e).toFixed(1) + 'px,' + (H * 3.2 * e).toFixed(1) + 'px)';
+    g3d.style.opacity = String(1 - Math.max(0, (p - .75) / .25));
+    if (p < 1) requestAnimationFrame(step); else glass.classList.add('gone');
+  };
+  requestAnimationFrame(step);
+}
+/* Новый бокал: ставим на место без анимации и, если надо, снова отправляем к краю */
+function freshGlass() {
+  state.fallen = false; state.atEdge = false; state.edge = 0; state.tip = 0; tipCur = tipTo = 0; tipCount = 0;
+  if (tipRaf) { cancelAnimationFrame(tipRaf); tipRaf = null; }
+  if (creepRaf) { cancelAnimationFrame(creepRaf); creepRaf = null; }
+  g3d.style.transform = ''; g3d.style.opacity = '';
+  glass.classList.remove('gone', 'slide');
+  placeGlass(true); renderGlass(0);
+  glass.classList.remove('fresh'); void glass.offsetWidth; glass.classList.add('fresh');
+}
+const FALL_AT = 36, CREEP_TAU = 9;
+let creepRaf = null, creepT0 = 0;
+function creep(now) {
+  if (!onIntro() || state.fallen) { creepRaf = null; return; }
+  const t = (now - creepT0) / 1000;
+  tipCur = TIP_MAX * (1 - Math.exp(-t / CREEP_TAU));
+  state.tip = tipCur;
+  renderGlass(tipCur);
+  if (t >= FALL_AT) { creepRaf = null; fallOff(); return; }
+  creepRaf = requestAnimationFrame(creep);
+}
+function startCreep() { state.atEdge = true; creepT0 = performance.now(); if (!creepRaf) creepRaf = requestAnimationFrame(creep); }
+function slideToEdge() {
+  if (reduce) { state.edge = 1; state.atEdge = true; placeGlass(); setTip(14); return; }
+  glass.classList.add('slide');
+  later(900, () => { state.edge = 1; placeGlass(); });
+  later(1750, () => { glass.classList.remove('slide'); startCreep(); });
+}
+function lampOn() {
+  if (state.on) return;
+  state.on = true;
+  scene.classList.add('on');
+  root.style.setProperty('--lamp', '1');
+  slideToEdge();
+  if (reduce) { FEED.slice(1, 4).forEach(push); return; }
+  storm();
+}
+$('pull').addEventListener('click', lampOn);
+setTimeout(lampOn, 3500);
+
+/* Экраны */
+function show(name) {
+  ['intro', 'quiz', 'focus', 'result'].forEach((s) => { $(s).hidden = s !== name; });
+  document.body.dataset.screen = name;
+  document.body.classList.toggle('lit', name === 'result');
+  if (name !== 'intro' && state.fallen) freshGlass();
+  if (name !== 'intro') { clearTimers(); phone.classList.remove('ringing', 'awake'); streamLen = 0; streamEl.setAttribute('d', ''); streamHl.setAttribute('d', ''); $('streamHl2').setAttribute('d', ''); }
+  try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+  requestAnimationFrame(place);
+}
+const TOTAL = QUESTIONS.length + 1;
+function progress() {
+  setCalm(.85 * state.step / TOTAL);
+  const left = Math.round(state.unread0 * (1 - state.step / (QUESTIONS.length - 1)));
+  badge.hidden = left <= 0 || document.body.dataset.screen !== 'quiz';
+  badge.textContent = String(left);
+  phone.classList.toggle('facedown', state.step >= QUESTIONS.length - 1);
+}
+/* Во время теста телефон вздрагивает всё реже и замолкает */
+let quizBuzz = null;
+function quizLoop() {
+  clearTimeout(quizBuzz);
+  if (document.body.dataset.screen !== 'quiz' || state.step >= QUESTIONS.length - 2 || reduce) return;
+  quizBuzz = setTimeout(() => { if (document.body.dataset.screen === 'quiz') { restart($('phoneBody'), 'buzz'); phone.classList.add('awake'); setTimeout(() => phone.classList.remove('awake'), 700); } quizLoop(); }, 2200 + state.step * 1100);
+}
+
+function renderQuestion(animate) {
+  const i = state.step;
+  $('qn').textContent = 'Вопрос ' + (i + 1) + ' из ' + QUESTIONS.length;
+  $('qtext').textContent = QUESTIONS[i];
+  $('opts').innerHTML = SCALE.map((label, v) =>
+    '<button class="opt" type="button" role="radio" data-v="' + v + '" aria-checked="' + (state.answers[i] === v) + '"><span>' + esc(label) + '</span><kbd>' + (v + 1) + '</kbd></button>').join('');
+  if (animate) { const b = $('qbox'); b.classList.remove('qslide'); void b.offsetWidth; b.classList.add('qslide'); }
+  progress();
+}
+let advancing = null;
+function answer(v) {
+  if (advancing) return;
+  state.answers[state.step] = v;
+  $('opts').querySelectorAll('.opt').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.v) === v)));
+  advancing = setTimeout(() => {
+    advancing = null;
+    state.step += 1;
+    if (state.step < QUESTIONS.length) { renderQuestion(true); quizLoop(); }
+    else { show('focus'); progress(); }
+  }, 280);
+}
+$('opts').addEventListener('click', (e) => { const b = e.target.closest('.opt'); if (b) answer(Number(b.dataset.v)); });
+document.addEventListener('keydown', (e) => { if (document.body.dataset.screen === 'quiz') { const n = Number(e.key); if (n >= 1 && n <= 4) answer(n - 1); } });
+$('start').addEventListener('click', () => {
+  lampOn();
+  state.unread0 = Math.max(state.unread, 12);
+  state.step = 0; show('quiz'); renderQuestion(false); quizLoop();
+});
+function backToIntro() {
+  show('intro'); setCalm(0); badge.hidden = true; phone.classList.remove('facedown');
+  freshGlass();
+  stack.textContent = ''; state.unread = 0;
+  if (state.on) { later(400, slideToEdge); later(600, storm); }
+}
+$('back').addEventListener('click', () => {
+  if (advancing) { clearTimeout(advancing); advancing = null; }
+  if (state.step === 0) { backToIntro(); return; }
+  state.step -= 1; renderQuestion(true);
+});
+$('back2').addEventListener('click', () => { state.step = QUESTIONS.length - 1; show('quiz'); renderQuestion(true); });
+document.querySelectorAll('.tile').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-checked', String(x === t)));
+  state.focus = t.dataset.f;
+  setTimeout(() => { buildResult(); show('result'); setCalm(1); badge.hidden = true; }, 380);
+}));
+
+/* Результат */
+function compute() {
+  const total = state.answers.reduce((a, b) => a + b, 0);
+  return { total, level: LEVELS.find((l) => total <= l.upTo) || LEVELS[LEVELS.length - 1] };
+}
+function plural(n, one, few, many) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : (a >= 2 && a <= 4 && (b < 10 || b >= 20) ? few : many); }
+function list(items) { return '<ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>'; }
+function drawWave(score, animate) {
+  const s = $('wave');
+  const W = s.clientWidth || 600, H = s.clientHeight || 110, mid = H / 2, k = score / 21;
+  const amp = 2 + k * (H * .44), freq = .035 + k * .09;
+  let seed = 7 + score;
+  const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 - .5; };
+  let d = '';
+  for (let x = 0; x <= W; x += 3) {
+    const env = Math.sin(Math.PI * x / W) ** .6;
+    d += (x ? 'L' : 'M') + x + ' ' + (mid + env * (amp * Math.sin(x * freq) + rnd() * amp * k * .9)).toFixed(1);
+  }
+  s.innerHTML = '<line class="base" x1="0" y1="' + mid + '" x2="' + W + '" y2="' + mid + '"/><path class="w" d="' + d + '"/>';
+  if (!animate) return;
+  const p = s.querySelector('.w'), len = p.getTotalLength();
+  p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+  requestAnimationFrame(() => p.classList.add('draw'));
+}
+let waveObs = null;
+function buildResult() {
+  const r = compute(), lv = r.level;
+  art.dataset.level = SCENE_LEVEL[lv.key];
+  $('lv').textContent = lv.name;
+  $('lv').classList.toggle('warm', !!lv.warm);
+  $('score').innerHTML = '<b>' + r.total + '</b>' + plural(r.total, 'балл', 'балла', 'баллов') + ' из 21 по шкале GAD-7';
+  $('lvtext').textContent = lv.text;
+  const f = FOCUS[state.focus] || FOCUS.thoughts;
+  $('focusbox').innerHTML = '<h4>' + esc(f.title) + '</h4><p>' + esc(f.text) + '</p>' + list(f.bullets);
+  $('days').innerHTML = DAYS.map((d, i) =>
+    '<details class="day"' + (i === 0 ? ' open' : '') + '><summary><span class="dn">' + (i + 1) + '</span><span class="dt">' + esc(d.title) + '</span><span class="dm">' + d.min + ' мин</span></summary>' +
+    '<div class="in"><div><h4>Что сделать</h4>' + list(d.todo) + '</div><div><h4>Зачем</h4><p class="why">' + esc(d.why) + '</p></div>' +
+    '<div><h4>Чего избегать</h4>' + list(d.avoid) + '</div><p class="mode"><span>Для вашего уровня</span>' + esc(d.extra[lv.mode]) + '</p></div></details>').join('');
+  requestAnimationFrame(() => drawWave(r.total, true));
+  if (!waveObs) { let lastW = 0; waveObs = new ResizeObserver(() => { const w = $('wave').clientWidth; if ($('result').hidden || w === lastW) return; const first = !lastW; lastW = w; if (!first) drawWave(compute().total, false); }); waveObs.observe($('wave')); }
+}
+$('again').addEventListener('click', () => {
+  state.step = 0; state.answers = []; state.focus = null;
+  document.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-checked', 'false'));
+  art.dataset.level = 'none';
+  backToIntro();
+});
+}
+</script>
+</body>
+</html>

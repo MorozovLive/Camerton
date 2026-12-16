@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Камертон, депрессия</title>
+<meta name="claude:search" content="Тест на тревожность по шкале GAD-7. Начинается в полной темноте, нажатие на шнур включает лампу над столом, бокал катится к краю и замирает. С каждым ответом сцена теплеет и обретает цвет, бокал отъезжает от края, в финале стол нарисован в тёплой иллюстративной манере с цветами. Нуар, который переходит в утреннюю иллюстрацию.">
+<style>
+/* VOICE  нуар-триллер на входе, тихое утро на выходе
+   IDEA   одна и та же сцена: стол, лампа, бокал; ответы двигают её от тревоги к покою
+   PICTURE SVG-сцена сверху на каждом экране; --calm (0..1) смешивает ночные и утренние цвета, двигает бокал
+   COLOUR ночь чистый чёрный и серебро; утро стена #F3E2B3, стол #C98F5A, кобальт #2F5FA8, мак #E5533D, вода #9FD3EC
+   TYPE   Prata для заголовков, Golos Text для текста
+   LAYOUT сцена на всю ширину, ниже одна колонка до 640px по левому краю */
+@font-face{font-family:Prata;src:url(../../fonts/prata-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Prata;src:url(../../fonts/prata-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+@font-face{font-family:Golos;src:url(../../fonts/golos-text-cyrillic-400-normal.woff2) format('woff2');font-weight:400;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Golos;src:url(../../fonts/golos-text-latin-400-normal.woff2) format('woff2');font-weight:400;unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+@font-face{font-family:Golos;src:url(../../fonts/golos-text-cyrillic-600-normal.woff2) format('woff2');font-weight:600;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;font-display:swap}
+@font-face{font-family:Golos;src:url(../../fonts/golos-text-latin-600-normal.woff2) format('woff2');font-weight:600;unicode-range:U+0000-00FF,U+2000-206F;font-display:swap}
+:root{--calm:0;--edge:0;--lamp:0;color-scheme:dark;--paper:#ece8df;--ink:#151515;--rouge:#c2412f;--cobalt:#2f5fa8;--fg:var(--paper);--dim:#8d8a84;--line:rgba(236,232,223,.16);--disp:Prata,'Playfair Display',Georgia,serif;--text:Golos,'Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:#000}
+body{margin:0;background:color-mix(in oklab,#000,#2b2621 calc(var(--calm)*100%));color:var(--fg);font:17px/1.6 var(--text);overflow-x:clip;transition:background-color .9s ease}
+body.lit{background:#fff;--fg:var(--ink);--dim:#67635c;--line:rgba(21,21,21,.14);color-scheme:light}
+h1,h2,h3{font-family:var(--disp);font-weight:400;line-height:1.05;letter-spacing:-.01em;margin:0;text-wrap:balance}
+p{margin:0}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.wrap{max-width:640px;padding:0 20px 64px;margin:0 auto}
+.btn{appearance:none;border:0;border-radius:2px;background:var(--paper);color:var(--ink);font:600 17px/1 var(--text);min-height:56px;padding:0 30px;cursor:pointer;display:inline-flex;align-items:center;gap:12px;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.ghost{background:transparent;color:var(--fg);box-shadow:inset 0 0 0 1px var(--line)}
+.fine{font-size:13px;line-height:1.5;color:var(--dim);max-width:52ch}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-screen="intro">
+
+<style>
+.scene{position:relative;height:var(--sh);transition:height .8s cubic-bezier(.6,0,.2,1);overflow:hidden}
+body[data-screen=intro] .scene{--sh:clamp(260px,min(56svh,74vw),600px)}
+body[data-screen=quiz] .scene,body[data-screen=focus] .scene{--sh:clamp(170px,28svh,280px)}
+body[data-screen=result] .scene{--sh:clamp(230px,min(46svh,68vw),480px)}
+.scene svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.grain{position:absolute;inset:0;pointer-events:none;opacity:calc((1 - var(--calm)) * .14);transition:opacity .9s;background-size:180px 180px}
+.vign{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 35%,rgba(0,0,0,.85) 100%);opacity:calc(1 - var(--calm));transition:opacity .9s}
+.mark{position:absolute;left:20px;top:16px;font:400 18px/1 var(--disp);color:var(--paper);opacity:.75;z-index:3}
+body.lit .mark{color:var(--ink)}
+.pull{position:absolute;z-index:4;inset:0;width:100%;height:100%;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+body:not([data-screen=intro]) .pull,.on .pull{display:none}
+.hint{position:absolute;z-index:3;left:50%;top:calc(46% + 16px);transform:translateX(-50%);font-size:14px;color:#cfcac0;white-space:nowrap;transition:opacity .5s}
+.on .hint{opacity:0}
+/* сцена */
+.wall{fill:color-mix(in oklab,#030303,#f3e2b3 calc(var(--calm)*100%))}
+.floor{fill:color-mix(in oklab,#060606,#d9b98c calc(var(--calm)*100%))}
+.win{fill:color-mix(in oklab,#0b0c0e,#bfe0f0 calc(var(--calm)*100%))}
+.frame{fill:none;stroke:color-mix(in oklab,#1d1d1f,#fffaf0 calc(var(--calm)*100%));stroke-width:4}
+.rain{stroke:#9aa3ab;stroke-width:.6;opacity:calc((1 - var(--calm)) * .35)}
+.ttop{fill:color-mix(in oklab,#161616,#c98f5a calc(var(--calm)*100%))}
+.ttop{stroke:color-mix(in oklab,#5a5a5a,#c98f5a calc(var(--calm)*100%));stroke-width:1.2;stroke-linejoin:round}
+.tfront{fill:color-mix(in oklab,#0b0b0b,#a4693b calc(var(--calm)*100%))}
+.shade{fill:color-mix(in oklab,#1a1a1a,#2f5fa8 calc(var(--calm)*100%))}
+.cord{stroke:#2a2a2a;stroke-width:1.2}
+.chain{stroke:#8e8e8e;stroke-width:1.6;stroke-dasharray:1.2 2.4;stroke-linecap:round}
+.ball{fill:#b9b9b9;transition:fill .3s}
+.on .chain{stroke:#2a2a2a}
+.on .ball{fill:#2a2a2a}
+body.lit .chain,body[data-screen=quiz] .chain,body[data-screen=focus] .chain{stroke:#8e8e8e}
+body.lit .ball,body[data-screen=quiz] .ball,body[data-screen=focus] .ball{fill:#9a9a9a}
+.bulb{fill:#3a3a3a;transition:fill .3s}
+.on .bulb{fill:#fff8e6}
+.reveal{opacity:var(--lamp);transition:opacity .2s .3s}
+.cone,.pool{opacity:0;transition:opacity .4s}
+.on .cone{opacity:calc((1 - var(--calm) * .75) * .5);animation:flick .8s steps(1) 1}
+.on .pool{opacity:calc(1 - var(--calm) * .6);animation:flick .8s steps(1) 1}
+@keyframes flick{0%{opacity:0}15%{opacity:.6}25%{opacity:0}45%{opacity:.8}55%{opacity:.15}}
+.glass{transform:translateX(calc(var(--edge) * (1 - var(--calm)) * 118px));transition:transform 1s cubic-bezier(.3,0,.2,1)}
+.glass.slide{transition:transform 2.6s cubic-bezier(.15,.55,.25,1)}
+.tilt{transform-box:fill-box;transform-origin:50% 100%}
+.teeter .tilt{animation:teeter 3.2s ease-in-out infinite}
+@keyframes teeter{0%,100%{transform:rotate(0)}12%{transform:rotate(7deg)}22%{transform:rotate(2deg)}38%{transform:rotate(9deg)}50%{transform:rotate(3deg)}70%{transform:rotate(6deg)}}
+.bowl{fill:rgba(255,255,255,.06);stroke:color-mix(in oklab,#9a9a9a,#5d7b8c calc(var(--calm)*100%));stroke-width:1.3}
+.liq{fill:color-mix(in oklab,#3a3a3a,#9fd3ec calc(var(--calm)*100%));opacity:.9}
+.hl{fill:none;stroke:#fff;stroke-width:1.2;opacity:calc(.25 + var(--lamp) * .55);stroke-linecap:round}
+.gshadow{fill:#000;opacity:.45}
+.morning{opacity:clamp(0, calc((var(--calm) - .82) * 6), 1);transition:opacity .9s}
+.sun{fill:#ffd25e}
+.vase{fill:var(--cobalt)}
+.stem{fill:none;stroke:#5c9a4b;stroke-width:1.6;stroke-linecap:round}
+.leaf{fill:#6fae5a}
+.poppy{fill:#e5533d}.daisy{fill:#fff}.dc{fill:#f2b632}
+[data-level=severe] .f2,[data-level=severe] .f3,[data-level=severe] .f4,[data-level=severe] .f5,[data-level=moderate] .f4,[data-level=moderate] .f5{display:none}
+[data-level=severe] .f1 .head{display:none}
+.bud{display:none}[data-level=severe] .bud{display:inline}
+[data-level=severe] .sun{transform:translateY(22px)}
+[data-level=severe] .win{fill:#e9d3cf}
+[data-level=moderate] .sun{transform:translateY(10px)}
+</style>
+<div class="scene" id="scene">
+  <svg id="art" viewBox="0 0 400 260" preserveAspectRatio="xMidYMid meet" aria-hidden="true" data-level="none">
+    <defs>
+      <linearGradient id="coneG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffbe8" stop-opacity=".95"/><stop offset="1" stop-color="#fffbe8" stop-opacity="0"/></linearGradient>
+      <radialGradient id="poolG"><stop offset="0" stop-color="#e9e4d6" stop-opacity=".75"/><stop offset=".7" stop-color="#e9e4d6" stop-opacity=".12"/><stop offset="1" stop-color="#e9e4d6" stop-opacity="0"/></radialGradient>
+      <pattern id="check" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#fbfaf6"/><rect width="6" height="12" fill="#2f5fa8" opacity=".22"/><rect width="12" height="6" fill="#2f5fa8" opacity=".22"/></pattern>
+      <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".035" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="1.4"/></filter>
+    </defs>
+    <rect class="wall" x="-2000" y="-2000" width="4400" height="2236"/>
+    <rect class="floor" x="-2000" y="236" width="4400" height="2000"/>
+    <g class="reveal">
+    <g>
+      <rect class="win" x="52" y="34" width="86" height="104"/>
+      <g class="morning"><circle class="sun" cx="112" cy="70" r="15"/></g>
+      <g class="rain"><path d="M64 40l-6 30M80 52l-6 30M98 38l-6 30M116 60l-6 30M132 44l-6 30M70 96l-6 30M92 90l-6 30M124 100l-6 30"/></g>
+      <path class="frame" d="M52 34h86v104H52zM95 34v104M52 86h86"/>
+    </g>
+    <line class="cord" x1="200" y1="-2000" x2="200" y2="40"/>
+    <path class="shade" d="M186 40h28l12 24h-52z"/>
+    <circle class="bulb" cx="200" cy="66" r="5"/>
+    </g>
+    <polygon class="cone" points="176,66 224,66 340,206 60,206" fill="url(#coneG)"/>
+    <g class="switch"><line class="chain" x1="221" y1="64" x2="221" y2="104"/><circle class="ball" cx="221" cy="107.6" r="3.6"/></g>
+    <g class="reveal">
+    <polygon class="ttop" points="40,196 360,196 384,222 16,222"/>
+    <rect class="tfront" x="16" y="222" width="368" height="14"/>
+    <rect class="tfront" x="30" y="236" width="10" height="40"/><rect class="tfront" x="360" y="236" width="10" height="40"/>
+    <ellipse class="pool" cx="220" cy="209" rx="140" ry="14" fill="url(#poolG)"/>
+    <g class="morning">
+      <path class="cloth" d="M52 196h296l20 26v18c-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0-8 6-16 6-24 0v-18z" fill="url(#check)"/>
+      <g transform="translate(120 208)" filter="url(#rough)">
+        <g class="f1"><path class="stem" d="M0-30C-2-50-6-62-4-78"/><path class="leaf" d="M-2-48c-8-4-12-2-14 2 6 2 10 2 14-2z"/><g class="head"><circle class="poppy" cx="-4" cy="-82" r="7"/><circle cx="-4" cy="-82" r="2" fill="#2a1d1a"/></g><path class="bud leaf" d="M-4-78c-3-6 0-10 2-12 2 4 2 8-2 12z"/></g>
+        <g class="f2"><path class="stem" d="M2-30C6-46 14-58 18-70"/><circle class="daisy" cx="18" cy="-73" r="6"/><circle class="dc" cx="18" cy="-73" r="2.4"/></g>
+        <g class="f3"><path class="stem" d="M-2-30C-8-44-18-52-22-62"/><circle class="poppy" cx="-23" cy="-66" r="6"/><circle cx="-23" cy="-66" r="1.8" fill="#2a1d1a"/></g>
+        <g class="f4"><path class="stem" d="M1-30C4-52 6-70 8-92"/><circle class="daisy" cx="8" cy="-95" r="5.5"/><circle class="dc" cx="8" cy="-95" r="2.2"/></g>
+        <g class="f5"><path class="stem" d="M-1-30C-10-40-26-40-32-46"/><circle class="dc" cx="-34" cy="-48" r="4.5"/></g>
+        <path class="vase" d="M-11 0h22c2-10 6-16 4-24-1-4-4-6-4-10h-22c0 4-3 6-4 10-2 8 2 14 4 24z"/>
+        <ellipse cx="0" cy="1" rx="13" ry="2.4" fill="#000" opacity=".12"/>
+      </g>
+    </g>
+    <g class="glass" id="glass" transform="translate(0 0)">
+      <g transform="translate(256 210)">
+        <g class="tilt">
+          <ellipse class="gshadow" cx="0" cy="1.5" rx="13" ry="2.5"/>
+          <ellipse class="bowl" cx="0" cy="0" rx="11" ry="2.6"/>
+          <rect class="bowl" x="-1.1" y="-26" width="2.2" height="24"/>
+          <path class="liq" d="M-13 -46Q-12 -30 0 -28.5Q12 -30 13 -46Z"/>
+          <path class="bowl" d="M-14 -60Q-15 -30 0 -27Q15 -30 14 -60"/>
+          <path class="hl" d="M-10 -54Q-11 -38 -5 -32"/>
+        </g>
+      </g>
+    </g>
+    </g>
+  </svg>
+  <div class="grain" id="grain"></div>
+  <div class="vign"></div>
+  <span class="mark">Камертон</span>
+  <button class="pull" id="pull" type="button" aria-label="Включить лампу"></button>
+  <span class="hint" id="hint">Дёрните шнур лампы</span>
+</div>
+
+<main class="wrap">
+
+<style>
+#intro{padding-top:clamp(24px,5vw,48px);display:grid;gap:18px}
+#intro h1{font-size:clamp(48px,13vw,84px);line-height:.95}
+.lead{font-size:19px;max-width:36ch}
+.go{display:grid;gap:14px;justify-items:start;margin-top:6px}
+.src{color:var(--dim);font-size:15px;max-width:46ch;margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+</style>
+<section id="intro">
+  <h1>Чувствуете?</h1>
+  <p class="lead">Так ощущается тревога. Будто что-то вот-вот сорвётся, хотя пока ничего не случилось. Семь вопросов покажут, сколько её в вашей жизни сейчас.</p>
+  <div class="go">
+    <p class="fine">Тест не ставит диагноз и не заменяет консультацию врача или психотерапевта. Результат носит информационный характер. Ответы не сохраняются.</p>
+    <button class="btn" id="start" type="button">Пройти тест</button>
+  </div>
+  <p class="src">Вопросы взяты из шкалы GAD-7. Это короткий опросник, которым пользуются врачи и исследователи. Русская версия проверена на выборке из 1130 человек.</p>
+</section>
+
+<style>
+#quiz,#focus{padding-top:24px;display:grid;gap:18px}
+.qtop{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px;color:var(--dim)}
+.back{appearance:none;background:none;border:0;color:var(--dim);font:inherit;min-height:44px;padding:0 12px 0 0;cursor:pointer}
+.back:hover{color:var(--fg)}
+.ctx{color:var(--dim);font-size:15px;margin-bottom:12px}
+.qtext{font-size:clamp(28px,7.4vw,42px);min-height:3.2em}
+.opts{display:grid;gap:8px}
+.opt{appearance:none;text-align:left;width:100%;min-height:58px;padding:14px 18px;border-radius:2px;border:1px solid var(--line);background:rgba(236,232,223,.03);color:var(--fg);font:400 18px/1.3 var(--text);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;transition:background-color .2s,color .2s,border-color .2s}
+.opt kbd{font:13px var(--text);color:var(--dim);border:1px solid var(--line);border-radius:2px;padding:1px 6px}
+.opt:hover{border-color:rgba(236,232,223,.45)}
+.opt[aria-checked=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.opt[aria-checked=true] kbd{color:var(--ink)}
+.qslide{animation:qin .38s cubic-bezier(.3,0,.2,1)}
+@keyframes qin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+@media (hover:none){.opt kbd{display:none}}
+#focus h2{font-size:clamp(30px,8vw,44px)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{appearance:none;border:1px solid var(--line);border-radius:2px;background:rgba(236,232,223,.03);color:var(--fg);padding:14px 14px 16px;display:grid;gap:10px;text-align:left;font:600 16px/1.25 var(--text);cursor:pointer;transition:background-color .25s,color .25s}
+.tile svg{width:100%;height:auto;aspect-ratio:4/3;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.tile .lit-part{fill:currentColor;stroke:none;opacity:.14}
+.tile[aria-checked=true]{background:var(--paper);color:var(--ink)}
+.tile small{display:block;font-weight:400;font-size:14px;color:var(--dim);margin-top:2px}
+</style>
+<section id="quiz" hidden aria-live="polite">
+  <div class="qtop"><button class="back" id="back" type="button">Назад</button><span id="qn">Вопрос 1 из 7</span></div>
+  <div id="qbox">
+    <p class="ctx">За последние 2 недели как часто вас беспокоили следующие проблемы?</p>
+    <h2 class="qtext" id="qtext"></h2>
+  </div>
+  <div class="opts" id="opts" role="radiogroup" aria-labelledby="qtext"></div>
+</section>
+<section id="focus" hidden>
+  <div class="qtop"><button class="back" id="back2" type="button">Назад</button><span>Последний шаг</span></div>
+  <h2 id="ftitle">Где тревога заметнее всего?</h2>
+  <p class="ctx">Этот выбор не влияет на баллы. По нему мы соберём фокус плана.</p>
+  <div class="tiles" role="radiogroup" aria-labelledby="ftitle">
+    <button class="tile" role="radio" aria-checked="false" data-f="sleep" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><rect x="22" y="10" width="76" height="70" rx="1"/><path d="M60 10v70M22 45h76"/><path class="lit-part" d="M22 10h38v35H22z"/><path d="M46 20a9 9 0 1 0 6 15 8 8 0 0 1-6-15z"/><path d="M10 84h100"/></svg>
+      <span>Сон<small>засыпаю с трудом, просыпаюсь ночью</small></span>
+    </button>
+    <button class="tile" role="radio" aria-checked="false" data-f="body" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><circle cx="60" cy="26" r="13"/><path d="M60 39v8M24 86c0-22 14-36 36-36s36 14 36 36"/><path d="M30 52l-6-7M90 52l6-7M38 47l-3-8M82 47l3-8"/></svg>
+      <span>Тело<small>зажаты плечи, колотится сердце</small></span>
+    </button>
+    <button class="tile" role="radio" aria-checked="false" data-f="thoughts" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><path d="M60 45c0-4 6-4 6 0 0 8-14 8-14 0 0-12 22-12 22 0 0 16-30 16-30 0 0-20 38-20 38 0 0 24-46 24-46 0"/><path d="M14 84h92"/></svg>
+      <span>Мысли<small>прокручиваю одно и то же</small></span>
+    </button>
+    <button class="tile" role="radio" aria-checked="false" data-f="avoid" type="button">
+      <svg viewBox="0 0 120 90" aria-hidden="true"><path d="M36 84V10h48v74"/><path class="lit-part" d="M60 14l22-4v74l-22-6z"/><path d="M60 14l22-4v74l-22-6z"/><path d="M68 48v4M10 84h100"/></svg>
+      <span>Отложенные дела<small>откладываю, проверяю телефон</small></span>
+    </button>
+  </div>
+</section>
+
+<style>
+#result{padding-top:28px;display:grid;gap:22px}
+.lv{font-size:clamp(40px,11vw,64px)}
+.lv.warm{color:var(--rouge)}
+.score{font-size:16px;color:var(--dim);margin-top:10px}
+.score b{font:600 24px/1 var(--text);color:var(--fg);margin-right:6px}
+.wave{position:relative;height:110px;margin-inline:-4px}
+.wave svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wave .base{stroke:var(--line);stroke-width:1}
+.wave .w{fill:none;stroke:var(--fg);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wave .draw{animation:drawin 1.6s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes drawin{to{stroke-dashoffset:0}}
+.wavecap{font-size:14px;color:var(--dim);max-width:48ch;margin-top:-8px}
+.lvtext{font-size:18px;max-width:52ch}
+.cta{margin-inline:calc(50% - 50vw);padding:36px max(20px,calc(50vw - 300px));background:var(--cobalt);color:#fff;display:grid;gap:16px;justify-items:start}
+.cta h3{font-size:clamp(28px,7vw,38px);max-width:18ch}
+.cta p{color:#dfe7f5;max-width:46ch}
+.cta .btn{background:#fff;color:var(--cobalt)}
+.cta .btn svg{width:20px;height:20px;fill:currentColor}
+.plan{display:grid;gap:14px}
+.plan h3{font-size:clamp(28px,7vw,36px)}
+.focus{border-left:3px solid var(--cobalt);padding:2px 0 2px 18px;display:grid;gap:10px}
+.focus h4,.day h4{margin:0;font:600 15px/1.3 var(--text)}
+.plan ul{margin:0;padding-left:20px;display:grid;gap:6px}
+.days{display:grid;border-top:1px solid var(--line)}
+.day{border-bottom:1px solid var(--line)}
+.day summary{list-style:none;display:grid;grid-template-columns:2.2em minmax(0,1fr) auto;align-items:baseline;gap:8px;padding:16px 0;cursor:pointer;min-height:56px}
+.day summary::-webkit-details-marker{display:none}
+.day .dn{font:400 26px/1 var(--disp);color:var(--cobalt)}
+.day .dt{font-weight:600;font-size:17px}
+.day .dm{font-size:14px;color:var(--dim);white-space:nowrap}
+.day .in{padding:0 0 20px 2.7em;display:grid;gap:14px}
+.day .why{color:var(--dim)}
+.mode{background:#f1f4fa;padding:12px 14px;border-radius:2px;font-size:16px}
+.mode span{display:block;font-size:13px;color:var(--dim)}
+.end{display:grid;gap:18px;justify-items:start;padding-top:8px}
+.credit{font-size:13px;color:var(--dim);margin-top:20px;max-width:60ch}
+@media (max-width:420px){.day .in{padding-left:0}}
+</style>
+<section id="result" hidden>
+  <div>
+    <h2 class="lv" id="lv"></h2>
+    <p class="score" id="score"></p>
+  </div>
+  <div class="wave"><svg id="wave" aria-hidden="true"></svg></div>
+  <p class="wavecap">Так звучит ваша тревога. Ровная линия значит покой, чем выше и рванее волна, тем сильнее напряжение.</p>
+  <p class="lvtext" id="lvtext"></p>
+  <div class="cta">
+    <h3>Разберём ваш результат вместе</h3>
+    <p>В Telegram-канале объясняем, что стоит за каждым уровнем и что с ним делать. Там же выходят новые тесты и практики.</p>
+    <a class="btn" id="cta" href="https://t.me/artemorozovlive" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.4 4.1 2.9 11.3c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.3-2.2 4.7 3.5c.9.5 1.5.2 1.7-.8l3.1-14.6c.3-1.3-.5-1.8-1.4-1.1zM9.3 14.3l9-5.7c.4-.3.8-.1.5.2l-7.4 6.7-.3 3.2-1.8-4.4z"/></svg>Открыть канал</a>
+  </div>
+  <div class="plan">
+    <h3>План на семь дней</h3>
+    <div class="focus" id="focusbox"></div>
+    <div class="days" id="days"></div>
+  </div>
+  <div class="end">
+    <p class="fine">Это ориентир, а не диагноз. Если тревога мешает работать, спать и общаться, случаются панические атаки или появляются мысли навредить себе, обратитесь к врачу или психотерапевту. В экстренной ситуации звоните 112.</p>
+    <button class="btn ghost" id="again" type="button">Пройти заново</button>
+  </div>
+  <p class="credit">Шкала GAD-7 разработана Р. Спитцером, Дж. Уильямс, К. Кроенке и коллегами при поддержке Pfizer. Её можно свободно воспроизводить и переводить. Spitzer et al., Arch Intern Med, 2006.</p>
+</section>
+</main>
+
+<script>
+{
+const SCALE = ['Ни разу', 'Несколько дней', 'Более половины всех дней', 'Почти каждый день'];
+const QUESTIONS = [
+  'Вы нервничали, тревожились или были очень напряжены',
+  'Вы были неспособны успокоить или контролировать свои волнения',
+  'Вы слишком сильно волновались по различным поводам',
+  'Вам было трудно расслабиться',
+  'Вы были настолько взбудоражены, что вам было тяжело сидеть спокойно',
+  'Вы легко сердились или раздражались',
+  'Вы испытывали страх, словно должно произойти нечто ужасное'
+];
+/* Пороги GAD-7: 0–4, 5–9, 10–14, 15–21 (Spitzer et al., 2006) */
+const LEVELS = [
+  { key: 'min', upTo: 4, mode: 'low', name: 'Минимальная тревожность',
+    text: 'Тревога почти не мешает. План на неделю поможет сохранить это состояние и заметить, что именно вас поддерживает.' },
+  { key: 'mild', upTo: 9, mode: 'mid', name: 'Лёгкая тревожность',
+    text: 'Тревога заметна, но пока не управляет днём. Неделя простых практик обычно помогает снизить фон.' },
+  { key: 'moderate', upTo: 14, mode: 'mid', warm: true, name: 'Умеренная тревожность',
+    text: 'Тревога уже влияет на сон, работу или отношения. План поможет на ближайшую неделю, а сам результат стоит показать врачу или психотерапевту.' },
+  { key: 'severe', upTo: 21, mode: 'high', warm: true, name: 'Выраженная тревожность',
+    text: 'Тревога сильно давит. План поддержит вас в ближайшие дни, но не заменит помощь специалиста. Запишитесь к врачу или психотерапевту, не откладывая.' }
+];
+const FOCUS = {
+  sleep: { title: 'Начните со сна', text: 'Когда сон ровный, остальным практикам легче работать. Эти привычки держите каждый день.',
+    bullets: ['Вставайте в одно и то же время, даже после плохой ночи.', 'Уберите экран за час до сна.', 'Кофе и крепкий чай только до обеда.'] },
+  body: { title: 'Начните с тела', text: 'Тревога у вас сильнее всего ощущается в теле. Эти привычки держите каждый день.',
+    bullets: ['Пять минут медленного дыхания утром и вечером.', 'Прогулка хотя бы двадцать минут.', 'Еда и вода по расписанию, без долгих перерывов.'] },
+  thoughts: { title: 'Начните с мыслей', text: 'Основная нагрузка идёт через мысли, которые крутятся по кругу. Им нужно своё время и бумага.',
+    bullets: ['Пятнадцать минут на тревогу в одно и то же время дня.', 'Записывайте мысли вместо того, чтобы прокручивать их.', 'Каждый день один маленький шаг по тому, что зависит от вас.'] },
+  avoid: { title: 'Начните с отложенных дел', text: 'Тревога у вас чаще всего уходит в откладывание и проверки. Это успокаивает на минуту и закрепляет страх надолго.',
+    bullets: ['Одно отложенное дело в день, маленьким куском.', 'Перед проверкой телефона подождите десять минут.', 'Вечером запишите, что прошло лучше, чем вы ждали.'] }
+};
+const DAYS = [
+  { title: 'Замер и дыхание', min: 10,
+    todo: ['Запишите, что тревожит прямо сейчас. Не больше трёх пунктов, по строке на каждый.', 'Оцените тревогу от 0 до 10 утром и вечером. Эти цифры понадобятся в последний день.', 'Подышите пять минут так, чтобы выдох был длиннее вдоха. Вдох носом на четыре счёта, выдох на шесть.'],
+    why: 'Длинный выдох замедляет пульс. Записанная тревога занимает в голове меньше места, чем та, что ходит по кругу.',
+    avoid: ['Пытаться просто не думать об этом. Подавленные мысли обычно возвращаются сильнее.', 'Ругать себя за высокие цифры. Сегодня задача только заметить.'],
+    extra: { low: 'Хватит одного замера вечером и пяти минут дыхания.', mid: 'Сделайте оба замера. Днём, когда почувствуете напряжение, повторите дыхание.', high: 'Если от дыхания кружится голова, дышите спокойнее и короче. Двух-трёх минут достаточно.' } },
+  { title: 'Сон', min: 15,
+    todo: ['Завтра встаньте в обычное время, даже если спали плохо. Ровный подъём важнее раннего отбоя.', 'За час до сна уберите экран и новости. Телефон заряжайте не у кровати.', 'Если не уснули за двадцать минут, встаньте, посидите при тусклом свете и вернитесь, когда захочется спать.'],
+    why: 'Недосып усиливает тревогу, а тревога мешает спать. Подъём в одно время разрывает этот круг.',
+    avoid: ['Кофе и крепкий чай после двух часов дня.', 'Алкоголь для расслабления. Он делает вторую половину ночи прерывистой.', 'Смотреть на часы ночью.'],
+    extra: { low: 'Хватит подъёма в одно время и телефона вне кровати.', mid: 'Сделайте все три пункта и утром отметьте, сколько спали.', high: 'Если ночью тревога нарастает, не боритесь с ней. Медленно дышите при тусклом свете. Бессонницу дольше двух недель обсудите с врачом.' } },
+  { title: 'Тело', min: 25,
+    todo: ['Десять минут расслабления мышц. По очереди напрягайте на пять секунд и отпускайте стопы, бёдра, живот, кисти, плечи и лицо.', 'Прогулка двадцать минут в спокойном темпе, лучше при дневном свете.', 'Поешьте вовремя и выпейте воды. Голод даёт ощущения, похожие на тревогу.'],
+    why: 'Зажатые плечи и челюсть сами поддерживают чувство опасности. Когда мышцы отпускают, мозг получает обратный сигнал.',
+    avoid: ['Третья чашка кофе и энергетики.', 'Пропускать еду, чтобы собраться.'],
+    extra: { low: 'Хватит прогулки.', mid: 'Пока осваиваете расслабление, делайте его днём.', high: 'Если напряжение отдаётся болью, мышцы заранее не напрягайте. Просто замечайте зажим и отпускайте его.' } },
+  { title: 'Мысли', min: 15,
+    todo: ['Выделите пятнадцать минут на тревогу в одно и то же время, не перед сном. Запишите всё, что беспокоит.', 'Разделите записи на две колонки. В одной то, что зависит от вас, в другой то, что не зависит.', 'Для одного пункта из первой колонки выберите шаг на десять минут и поставьте его в календарь.'],
+    why: 'Когда у тревоги есть своё время, она реже занимает остальной день. Маленький шаг возвращает ощущение контроля.',
+    avoid: ['Разбирать тревоги в кровати.', 'Искать в интернете симптомы и прогнозы. Это успокаивает на минуту и разгоняет тревогу на час.'],
+    extra: { low: 'Пяти минут на тревогу достаточно.', mid: 'Используйте все пятнадцать минут.', high: 'Если записи поднимают сильную волну, остановитесь через пять минут и вернитесь к медленному дыханию.' } },
+  { title: 'Отложенные дела', min: 20,
+    todo: ['Выберите дело или разговор, который откладываете из-за тревоги. Сделайте самый маленький его кусок за десять минут.', 'Когда потянет проверить телефон или новости ради успокоения, подождите десять минут и отметьте, что стало с тревогой.', 'Вечером запишите, что прошло лучше, чем вы ждали.'],
+    why: 'Откладывание приносит облегчение сразу и закрепляет страх надолго. Маленькие шаги показывают, что вы справляетесь.',
+    avoid: ['Начинать с самого страшного дела.', 'Снова и снова просить других подтвердить, что всё будет хорошо.'],
+    extra: { low: 'Одного маленького дела хватит.', mid: 'Маленькое дело и пауза перед проверкой телефона.', high: 'Возьмите совсем маленький шаг на три-пять минут. Уверенность растёт от сделанных мелочей.' } },
+  { title: 'Восстановление', min: 40,
+    todo: ['Проведите час на улице без цели. Парк, набережная или просто двор.', 'Сделайте то, что раньше приносило удовольствие. Готовка, музыка, спорт или встреча с другом.', 'Сегодня без новостных лент и разговоров на тревожные темы.'],
+    why: 'Тревога держится на постоянном напряжении. Нужна часть дня, где от вас ничего не требуется.',
+    avoid: ['Забивать выходной делами до отказа.', 'Алкоголь как способ выдохнуть.'],
+    extra: { low: 'Всё по списку, без жёсткого плана.', mid: 'Сделайте хотя бы два пункта из трёх.', high: 'Если выйти трудно, начните с десяти минут у окна или на балконе.' } },
+  { title: 'Итоги', min: 20,
+    todo: ['Просмотрите записи и оценки за неделю. Отметьте дни, когда стало легче, и что им предшествовало.', 'Выберите две практики, которые сработали лучше всего, и оставьте их на следующую неделю.', 'Если тревога не снижается или мешает работе, сну и отношениям, запишитесь к врачу или психотерапевту. Возьмите записи с собой.'],
+    why: 'Неделя даёт первые данные о том, что помогает именно вам. Записи сэкономят время на приёме.',
+    avoid: ['Судить по одному плохому дню.', 'Ждать, что тревога исчезнет совсем. Задача в том, чтобы она перестала управлять днём.'],
+    extra: { low: 'Оставьте практики, которые понравились.', mid: 'Составьте план на следующую неделю.', high: 'Если вы ещё не записались на консультацию, сделайте это сегодня.' } }
+];
+const SCENE_LEVEL = { min: 'calm', mild: 'calm', moderate: 'moderate', severe: 'severe' };
+const $ = (id) => document.getElementById(id);
+const root = document.documentElement;
+const state = { step: 0, answers: [], focus: null, on: false };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const setCalm = (c) => root.style.setProperty('--calm', Math.max(0, Math.min(1, c)).toFixed(3));
+
+/* Зерно плёнки: одна статичная текстура */
+try {
+  const c = document.createElement('canvas'); c.width = c.height = 180;
+  const g = c.getContext('2d'), img = g.createImageData(180, 180);
+  for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  g.putImageData(img, 0, 0);
+  $('grain').style.backgroundImage = 'url(' + c.toDataURL() + ')';
+} catch (e) {}
+
+/* Лампа и бокал */
+const glass = $('glass'), scene = $('scene');
+let teeterT = null;
+function lampOn() {
+  if (state.on) return;
+  state.on = true;
+  scene.classList.add('on');
+  root.style.setProperty('--lamp', '1');
+  glass.classList.add('slide');
+  setTimeout(() => root.style.setProperty('--edge', '1'), reduce ? 0 : 1000);
+  teeterT = setTimeout(() => { glass.classList.remove('slide'); if (document.body.dataset.screen === 'intro') glass.classList.add('teeter'); }, reduce ? 0 : 3600);
+}
+$('pull').addEventListener('click', lampOn);
+setTimeout(lampOn, 3500);
+
+/* Экраны */
+function show(name) {
+  ['intro', 'quiz', 'focus', 'result'].forEach((s) => { $(s).hidden = s !== name; });
+  document.body.dataset.screen = name;
+  document.body.classList.toggle('lit', name === 'result');
+  if (name !== 'intro') glass.classList.remove('teeter');
+  try { window.scrollTo({ top: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, 0); }
+}
+const TOTAL = QUESTIONS.length + 1;
+const progress = () => setCalm(.85 * state.step / TOTAL);
+
+function renderQuestion(animate) {
+  const i = state.step;
+  $('qn').textContent = 'Вопрос ' + (i + 1) + ' из ' + QUESTIONS.length;
+  $('qtext').textContent = QUESTIONS[i];
+  $('opts').innerHTML = SCALE.map((label, v) =>
+    '<button class="opt" type="button" role="radio" data-v="' + v + '" aria-checked="' + (state.answers[i] === v) + '"><span>' + esc(label) + '</span><kbd>' + (v + 1) + '</kbd></button>').join('');
+  if (animate) { const b = $('qbox'); b.classList.remove('qslide'); void b.offsetWidth; b.classList.add('qslide'); }
+  progress();
+}
+let advancing = null;
+function answer(v) {
+  if (advancing) return;
+  state.answers[state.step] = v;
+  $('opts').querySelectorAll('.opt').forEach((b) => b.setAttribute('aria-checked', String(Number(b.dataset.v) === v)));
+  advancing = setTimeout(() => {
+    advancing = null;
+    state.step += 1;
+    if (state.step < QUESTIONS.length) renderQuestion(true);
+    else { show('focus'); progress(); }
+  }, 280);
+}
+$('opts').addEventListener('click', (e) => { const b = e.target.closest('.opt'); if (b) answer(Number(b.dataset.v)); });
+document.addEventListener('keydown', (e) => { if (document.body.dataset.screen === 'quiz') { const n = Number(e.key); if (n >= 1 && n <= 4) answer(n - 1); } });
+$('start').addEventListener('click', () => { lampOn(); state.step = 0; show('quiz'); renderQuestion(false); });
+$('back').addEventListener('click', () => {
+  if (advancing) { clearTimeout(advancing); advancing = null; }
+  if (state.step === 0) { show('intro'); setCalm(0); glass.classList.add('teeter'); return; }
+  state.step -= 1; renderQuestion(true);
+});
+$('back2').addEventListener('click', () => { state.step = QUESTIONS.length - 1; show('quiz'); renderQuestion(true); });
+document.querySelectorAll('.tile').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-checked', String(x === t)));
+  state.focus = t.dataset.f;
+  setTimeout(() => { buildResult(); show('result'); setCalm(1); }, 380);
+}));
+
+/* Результат */
+function compute() {
+  const total = state.answers.reduce((a, b) => a + b, 0);
+  return { total, level: LEVELS.find((l) => total <= l.upTo) || LEVELS[LEVELS.length - 1] };
+}
+function plural(n, one, few, many) { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : (a >= 2 && a <= 4 && (b < 10 || b >= 20) ? few : many); }
+function list(items) { return '<ul>' + items.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>'; }
+function drawWave(score, animate) {
+  const s = $('wave');
+  const W = s.clientWidth || 600, H = s.clientHeight || 110, mid = H / 2, k = score / 21;
+  const amp = 2 + k * (H * .44), freq = .035 + k * .09;
+  let seed = 7 + score;
+  const rnd = () => { seed = seed * 16807 % 2147483647; return seed / 2147483647 - .5; };
+  let d = '';
+  for (let x = 0; x <= W; x += 3) {
+    const env = Math.sin(Math.PI * x / W) ** .6;
+    d += (x ? 'L' : 'M') + x + ' ' + (mid + env * (amp * Math.sin(x * freq) + rnd() * amp * k * .9)).toFixed(1);
+  }
+  s.innerHTML = '<line class="base" x1="0" y1="' + mid + '" x2="' + W + '" y2="' + mid + '"/><path class="w" d="' + d + '"/>';
+  if (!animate) return;
+  const p = s.querySelector('.w'), len = p.getTotalLength();
+  p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+  requestAnimationFrame(() => p.classList.add('draw'));
+}
+let waveObs = null;
+function buildResult() {
+  const r = compute(), lv = r.level;
+  $('art').dataset.level = SCENE_LEVEL[lv.key];
+  $('lv').textContent = lv.name;
+  $('lv').classList.toggle('warm', !!lv.warm);
+  $('score').innerHTML = '<b>' + r.total + '</b>' + plural(r.total, 'балл', 'балла', 'баллов') + ' из 21 по шкале GAD-7';
+  $('lvtext').textContent = lv.text;
+  const f = FOCUS[state.focus] || FOCUS.thoughts;
+  $('focusbox').innerHTML = '<h4>' + esc(f.title) + '</h4><p>' + esc(f.text) + '</p>' + list(f.bullets);
+  $('days').innerHTML = DAYS.map((d, i) =>
+    '<details class="day"' + (i === 0 ? ' open' : '') + '><summary><span class="dn">' + (i + 1) + '</span><span class="dt">' + esc(d.title) + '</span><span class="dm">' + d.min + ' мин</span></summary>' +
+    '<div class="in"><div><h4>Что сделать</h4>' + list(d.todo) + '</div><div><h4>Зачем</h4><p class="why">' + esc(d.why) + '</p></div>' +
+    '<div><h4>Чего избегать</h4>' + list(d.avoid) + '</div><p class="mode"><span>Для вашего уровня</span>' + esc(d.extra[lv.mode]) + '</p></div></details>').join('');
+  requestAnimationFrame(() => drawWave(r.total, true));
+  if (!waveObs) { let lastW = 0; waveObs = new ResizeObserver(() => { const w = $('wave').clientWidth; if ($('result').hidden || w === lastW) return; const first = !lastW; lastW = w; if (!first) drawWave(compute().total, false); }); waveObs.observe($('wave')); }
+}
+$('again').addEventListener('click', () => {
+  state.step = 0; state.answers = []; state.focus = null;
+  document.querySelectorAll('.tile').forEach((x) => x.setAttribute('aria-checked', 'false'));
+  $('art').dataset.level = 'none';
+  show('intro'); setCalm(0); glass.classList.add('teeter');
+});
+}
+</script>
+</body>
+</html>
